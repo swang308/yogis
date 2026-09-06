@@ -5,8 +5,8 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
 
 **Live site → https://yogis-site.pages.dev**
 
-<!-- Add a screenshot: save one as docs/images/home.png and uncomment -->
-<!-- ![Yogis homepage](docs/images/home.png) -->
+<!-- Add a screenshot: save one as public/home.png and uncomment -->
+<!-- ![Yogis homepage](public/home.png) -->
 
 ## Features
 
@@ -47,9 +47,6 @@ src/
 supabase/
   schema.sql               # tables, view, RLS policies
   seed.sql                 # sample data
-docs/
-  OWNERS_GUIDE.md          # how to run the site day-to-day
-  HOW_TO_BUILD.md          # tutorial: build a site like this from scratch
 ```
 
 ## Run it locally
@@ -81,11 +78,6 @@ build `npm run build`, output `dist`) and add two environment variables:
 - [ ] Stripe checkout for class packs & courses
 - [ ] Gated course video (Bunny Stream)
 - [ ] Custom domain
-
-## Docs
-
-- [Owner's Guide](docs/OWNERS_GUIDE.md) — running the site without touching code
-- [How to Build](docs/HOW_TO_BUILD.md) — step-by-step recipe + the gotchas
 
 ---
 
