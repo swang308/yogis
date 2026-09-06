@@ -46,6 +46,11 @@ import Base from '../layouts/Base.astro';
     const clearBtn = document.getElementById('f-clear');
     const countEl = document.getElementById('f-count');
 
+    let session = null;                 // Supabase auth session, or null
+    let bookedIds = new Set();          // session ids this member has booked
+    let spotsById = {};                 // session id -> spots_left
+    let sessionsById = {};              // session id -> row, for re-rendering
+
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
     ));
@@ -56,6 +61,8 @@ import Base from '../layouts/Base.astro';
     const dateLabel = (iso) =>
       new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
     const uniqueSorted = (arr) => [...new Set(arr.filter(Boolean))].sort();
+    const hasStarted = (s) => new Date(s.starts_at) <= new Date();
+    const spotsOf = (s) => spotsById[s.id] ?? s.capacity;
 
     async function load() {
       if (!supabase) {
@@ -63,12 +70,19 @@ import Base from '../layouts/Base.astro';
         return;
       }
 
-      const [sessionsRes, availRes] = await Promise.all([
+      const { data: { session: current } } = await supabase.auth.getSession();
+      session = current;
+
+      const [sessionsRes, availRes, bookingsRes] = await Promise.all([
         supabase
           .from('sessions')
           .select('id, starts_at, duration_min, capacity, classes(name, level), teachers(name), studios(name)')
           .order('starts_at'),
         supabase.from('session_availability').select('session_id, spots_left'),
+        // RLS scopes this to the signed-in member's own rows.
+        session
+          ? supabase.from('bookings').select('session_id').eq('status', 'booked')
+          : Promise.resolve({ data: [] }),
       ]);
 
       if (sessionsRes.error) {
@@ -81,7 +95,10 @@ import Base from '../layouts/Base.astro';
         statusEl.textContent = 'No classes scheduled yet.';
         return;
       }
-      const spotsById = Object.fromEntries((availRes.data || []).map((a) => [a.session_id, a.spots_left]));
+
+      spotsById = Object.fromEntries((availRes.data || []).map((a) => [a.session_id, a.spots_left]));
+      bookedIds = new Set((bookingsRes.data || []).map((b) => b.session_id));
+      sessionsById = Object.fromEntries(sessions.map((s) => [s.id, s]));
 
       // Group by calendar day (data is already ordered by start time)
       const order = [];
@@ -105,13 +122,14 @@ import Base from '../layouts/Base.astro';
           const studio = s.studios?.name || '';
           const level = cls.level || '';
           const dur = s.duration_min && s.duration_min !== 60 ? ` · ${s.duration_min} min` : '';
-          const spots = spotsById[s.id] ?? s.capacity;
-          html += `<li class="class-row card" data-class data-teacher="${esc(teacher)}" data-studio="${esc(studio)}" data-level="${esc(level)}">
+          html += `<li class="class-row card${hasStarted(s) ? ' is-past' : ''}" data-class data-session="${s.id}"
+                       data-teacher="${esc(teacher)}" data-studio="${esc(studio)}" data-level="${esc(level)}">
             <span class="class-time">${esc(fmtTime(s.starts_at))}</span>
             <span class="class-name">${esc(cls.name)}${esc(dur)}</span>
             <span class="class-meta">with ${esc(teacher)} · ${esc(studio)} · ${esc(level)}</span>
-            <span class="class-spots">${esc(spots)} spots left</span>
-            <a href="/login" class="btn btn-primary btn-sm">Book</a>
+            <span class="class-spots" data-spots>${spotsHtml(s)}</span>
+            <span class="class-action" data-action>${actionHtml(s)}</span>
+            <p class="class-msg" data-msg hidden></p>
           </li>`;
         }
         html += `</ul></div>`;
@@ -122,6 +140,94 @@ import Base from '../layouts/Base.astro';
       populateFilters(sessions);
       wireFilters();
     }
+
+    // ===== Booking =====
+
+    function spotsHtml(s) {
+      if (hasStarted(s)) return '';
+      if (bookedIds.has(s.id)) return `<span class="spots-booked">✓ You’re booked</span>`;
+      const n = spotsOf(s);
+      if (n <= 0) return 'Class full';
+      return `${n} ${n === 1 ? 'spot' : 'spots'} left`;
+    }
+
+    function actionHtml(s) {
+      if (hasStarted(s)) return `<span class="class-ended">Ended</span>`;
+      if (!session) return `<a href="/login?next=/schedule" class="btn btn-ghost btn-sm">Log in to book</a>`;
+      if (bookedIds.has(s.id)) return `<button type="button" class="btn btn-ghost btn-sm" data-cancel="${s.id}">Cancel</button>`;
+      if (spotsOf(s) <= 0) return `<button type="button" class="btn btn-primary btn-sm" disabled>Full</button>`;
+      return `<button type="button" class="btn btn-primary btn-sm" data-book="${s.id}">Book</button>`;
+    }
+
+    function refreshRow(id) {
+      const row = listEl.querySelector(`[data-class][data-session="${id}"]`);
+      const s = sessionsById[id];
+      if (!row || !s) return;
+      row.querySelector('[data-spots]').innerHTML = spotsHtml(s);
+      row.querySelector('[data-action]').innerHTML = actionHtml(s);
+    }
+
+    function rowMsg(id, text) {
+      const row = listEl.querySelector(`[data-class][data-session="${id}"]`);
+      const el = row?.querySelector('[data-msg]');
+      if (!el) return;
+      if (!text) { el.hidden = true; el.textContent = ''; return; }
+      el.textContent = text;
+      el.hidden = false;
+    }
+
+    function friendlyError(error) {
+      const m = error?.message || '';
+      if (m.includes('CLASS_FULL')) return 'Sorry — that class just filled up.';
+      if (m.includes('CLASS_STARTED')) return 'That class has already started.';
+      if (m.includes('NOT_AUTHENTICATED')) return 'Your session expired — please log in again.';
+      return 'Something went wrong. Please try again.';
+    }
+
+    // Pull the authoritative count for one class (used after losing a race).
+    async function resyncSpots(id) {
+      const { data } = await supabase
+        .from('session_availability').select('spots_left').eq('session_id', id).maybeSingle();
+      if (data) spotsById[id] = data.spots_left;
+    }
+
+    async function act(id, rpc) {
+      const row = listEl.querySelector(`[data-class][data-session="${id}"]`);
+      const btn = row?.querySelector('[data-book], [data-cancel]');
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      rowMsg(id, '');
+
+      const { data, error } = await supabase.rpc(rpc, { p_session_id: Number(id) });
+
+      if (error) {
+        rowMsg(id, friendlyError(error));
+        await resyncSpots(id);
+        refreshRow(id);
+        return;
+      }
+
+      const result = data?.[0];
+      if (result) spotsById[id] = result.spots_left;
+      if (rpc === 'book_session') bookedIds.add(Number(id));
+      else bookedIds.delete(Number(id));
+      refreshRow(id);
+    }
+
+    listEl.addEventListener('click', (e) => {
+      const bookBtn = e.target.closest('[data-book]');
+      if (bookBtn) return void act(bookBtn.dataset.book, 'book_session');
+      const cancelBtn = e.target.closest('[data-cancel]');
+      if (cancelBtn) return void act(cancelBtn.dataset.cancel, 'cancel_booking');
+    });
+
+    // Logging in or out in another tab should re-render the buttons here.
+    if (supabase) {
+      supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') load();
+      });
+    }
+
+    // ===== Filters =====
 
     function populateFilters(sessions) {
       const teachers = uniqueSorted(sessions.map((s) => s.teachers?.name));
@@ -135,6 +241,7 @@ import Base from '../layouts/Base.astro';
 
     function fill(id, values) {
       const sel = document.getElementById(id);
+      if (sel.options.length > 1) return;      // load() can run again on auth change
       for (const v of values) {
         const o = document.createElement('option');
         o.value = v;
@@ -166,6 +273,7 @@ import Base from '../layouts/Base.astro';
 
       selects.forEach((s) => s.addEventListener('change', apply));
       clearBtn.addEventListener('click', () => { selects.forEach((s) => { s.value = ''; }); apply(); });
+      apply();
     }
 
     load();
@@ -263,6 +371,29 @@ import Base from '../layouts/Base.astro';
   .class-spots { font-size: 0.88rem; color: var(--text-soft); }
   .btn-sm { padding: 0.5rem 1.1rem; font-size: 0.88rem; }
 
+  /* ===== Booking states ===== */
+  .class-action { display: inline-flex; justify-content: flex-end; }
+
+  .spots-booked { color: var(--purple-dark); font-weight: 600; }
+
+  .class-ended { font-size: 0.88rem; color: var(--text-soft); font-style: italic; }
+
+  .class-row.is-past { opacity: 0.55; }
+
+  .class-msg {
+    grid-column: 1 / -1;
+    margin: 0.5rem 0 0;
+    padding: 0.55rem 0.85rem;
+    border-radius: 8px;
+    background: #F3D9D9;
+    color: #7A3B3B;
+    font-size: 0.9rem;
+  }
+
+  .class-msg[hidden] { display: none; }
+
+  .class-row .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
   .filter-empty {
     padding: 2rem 0;
     text-align: center;
@@ -290,12 +421,13 @@ import Base from '../layouts/Base.astro';
 
     .class-row {
       grid-template-columns: 1fr auto;
-      grid-template-areas: 'time book' 'name book' 'meta book' 'spots book';
+      grid-template-areas: 'time book' 'name book' 'meta book' 'spots book' 'msg msg';
     }
     .class-time { grid-area: time; }
     .class-name { grid-area: name; }
     .class-meta { grid-area: meta; }
     .class-spots { grid-area: spots; }
-    .class-row .btn { grid-area: book; align-self: center; }
+    .class-action { grid-area: book; align-self: center; }
+    .class-msg { grid-area: msg; }
   }
 </style>

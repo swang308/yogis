@@ -43,6 +43,12 @@ import Base from '../layouts/Base.astro';
   <script>
     import { supabase } from '../lib/supabase.js';
 
+    // Where to go after auth. Only same-site relative paths are honoured, so
+    // ?next=https://evil.example can't turn this into an open redirect.
+    const rawNext = new URLSearchParams(window.location.search).get('next') || '';
+    const next = /^\/[^/\\]/.test(rawNext) ? rawNext : '/account';
+    const withNext = (path) => (rawNext === next ? `${path}?next=${encodeURIComponent(next)}` : path);
+
     const msg = document.getElementById('auth-msg');
     function setMsg(text, kind) {
       msg.textContent = text;
@@ -52,9 +58,12 @@ import Base from '../layouts/Base.astro';
 
     if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
-        if (data.session) window.location.replace('/account');
+        if (data.session) window.location.replace(next);
       });
     }
+
+    const toLogin = document.querySelector('.login-switch a[href="/login"]');
+    if (toLogin) toLogin.href = withNext('/login');
 
     document.getElementById('form-signup').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -65,7 +74,7 @@ import Base from '../layouts/Base.astro';
         password: document.getElementById('su-password').value,
         options: {
           data: { full_name: document.getElementById('su-name').value.trim() },
-          emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
+          emailRedirectTo: `${window.location.origin}/login?confirmed=1&next=${encodeURIComponent(next)}`,
         },
       });
       if (error) {
@@ -75,7 +84,7 @@ import Base from '../layouts/Base.astro';
         return setMsg(m, 'err');
       }
       if (data.session) {
-        window.location.href = '/account';
+        window.location.href = next;
       } else {
         setMsg('Almost there — check your email and click the confirmation link.', 'ok');
       }

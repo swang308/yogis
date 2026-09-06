@@ -16,9 +16,12 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
   from the data itself
 - Landing page, online course catalog, studio pages, beginner's guide with FAQ,
   and blog — all static, fast, and pre-rendered
+- **Accounts and booking** — sign up, log in, book a class, cancel it. Spots
+  left counts down live, and capacity is enforced inside Postgres with a row
+  lock, so two people racing for the last spot can't both take it
 - Auto-deploy: every push to `master` builds and ships via Cloudflare Pages
-- Database schema ready for the next phase: member auth, bookings with
-  capacity tracking, and course purchases (row-level security throughout)
+- Database schema ready for the next phase: course purchases and Stripe
+  (row-level security throughout)
 
 ## Stack
 
@@ -42,11 +45,14 @@ src/
     studios.astro          # locations
     blog.astro             # blog index
     new-to-yogis.astro     # beginner guide + FAQ
-    login.astro            # login UI (auth coming)
+    login.astro            # log in
+    signup.astro           # create an account
+    account.astro          # your bookings (session-guarded)
   styles/global.css        # brand palette + shared components
 supabase/
   schema.sql               # tables, view, RLS policies
   seed.sql                 # sample data
+  booking.sql              # book/cancel functions + capacity guard
 ```
 
 ## Run it locally
@@ -74,7 +80,7 @@ build `npm run build`, output `dist`) and add two environment variables:
 - [x] Git auto-deploy (Cloudflare Pages)
 - [x] Live schedule from Supabase + filters
 - [x] Member login (Supabase Auth)
-- [ ] Class booking with live capacity
+- [x] Class booking with live capacity
 - [ ] Stripe checkout for class packs & courses
 - [ ] Gated course video (Bunny Stream)
 - [ ] Custom domain

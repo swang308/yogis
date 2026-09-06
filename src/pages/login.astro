@@ -28,6 +28,12 @@ import Base from '../layouts/Base.astro';
   <script>
     import { supabase } from '../lib/supabase.js';
 
+    // Where to go after auth. Only same-site relative paths are honoured, so
+    // ?next=https://evil.example can't turn this into an open redirect.
+    const rawNext = new URLSearchParams(window.location.search).get('next') || '';
+    const next = /^\/[^/\\]/.test(rawNext) ? rawNext : '/account';
+    const withNext = (path) => (rawNext === next ? `${path}?next=${encodeURIComponent(next)}` : path);
+
     const msg = document.getElementById('auth-msg');
     function setMsg(text, kind) {
       msg.textContent = text;
@@ -37,13 +43,16 @@ import Base from '../layouts/Base.astro';
 
     if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
-        if (data.session) window.location.replace('/account');
+        if (data.session) window.location.replace(next);
       });
     }
 
     if (new URLSearchParams(window.location.search).get('confirmed')) {
       setMsg('Email confirmed — you can log in now.', 'ok');
     }
+
+    const toSignup = document.querySelector('.login-switch a[href="/signup"]');
+    if (toSignup) toSignup.href = withNext('/signup');
 
     document.getElementById('form-signin').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -59,7 +68,7 @@ import Base from '../layouts/Base.astro';
         if (/not confirmed/i.test(m)) return setMsg('Please confirm your email first — check your inbox.', 'err');
         return setMsg(m, 'err');
       }
-      window.location.href = '/account';
+      window.location.href = next;
     });
 
     document.getElementById('forgot-link').addEventListener('click', async (e) => {

@@ -15,7 +15,8 @@ import Base from '../layouts/Base.astro';
         <div class="grid-2 acct-cards">
           <div class="card acct-card">
             <h3>Your bookings</h3>
-            <p id="acct-bookings" class="acct-muted">No bookings yet. Class booking opens soon — for now, drop in or call the studio.</p>
+            <p id="acct-bookings" class="acct-muted">Loading your classes…</p>
+            <ul id="acct-booking-list" class="acct-list" hidden></ul>
             <a href="/schedule" class="btn btn-ghost">See the schedule</a>
           </div>
           <div class="card acct-card">
@@ -50,19 +51,81 @@ import Base from '../layouts/Base.astro';
       const name = member?.full_name || user.user_metadata?.full_name || '';
       document.getElementById('acct-hello').textContent = name ? `Hi, ${name}` : 'Hi there';
 
-      // Bookings (empty until booking launches)
-      const { data: bookings } = await supabase
-        .from('bookings')
-        .select('id')
-        .eq('status', 'booked');
-      if (bookings && bookings.length) {
-        document.getElementById('acct-bookings').textContent =
-          `You have ${bookings.length} upcoming ${bookings.length === 1 ? 'booking' : 'bookings'}.`;
-      }
+      await renderBookings();
 
       loading.hidden = true;
       document.getElementById('acct').hidden = false;
     }
+
+    // ===== Bookings =====
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+    ));
+    // Times are stored as UTC wall-clock and shown as entered, matching /schedule.
+    const whenLabel = (iso) => new Date(iso).toLocaleString('en-US', {
+      weekday: 'short', month: 'short', day: 'numeric',
+      hour: 'numeric', minute: '2-digit', timeZone: 'UTC',
+    });
+
+    async function renderBookings() {
+      const summary = document.getElementById('acct-bookings');
+      const list = document.getElementById('acct-booking-list');
+
+      // RLS limits this to the signed-in member's own rows.
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('id, session_id, sessions(starts_at, duration_min, classes(name), teachers(name), studios(name))')
+        .eq('status', 'booked');
+
+      if (error) {
+        summary.textContent = 'Could not load your bookings just now.';
+        console.error(error);
+        return;
+      }
+
+      const now = new Date();
+      const upcoming = (data || [])
+        .filter((b) => b.sessions && new Date(b.sessions.starts_at) > now)
+        .sort((a, b) => a.sessions.starts_at.localeCompare(b.sessions.starts_at));
+      const past = (data || []).length - upcoming.length;
+
+      if (!upcoming.length) {
+        list.hidden = true;
+        list.innerHTML = '';
+        summary.textContent = past
+          ? `No upcoming classes — you've taken ${past} with us.`
+          : 'No classes booked yet. Pick one from the schedule and your spot is held.';
+        return;
+      }
+
+      summary.textContent = `${upcoming.length} upcoming ${upcoming.length === 1 ? 'class' : 'classes'}.`;
+      list.innerHTML = upcoming.map((b) => {
+        const s = b.sessions;
+        const dur = s.duration_min && s.duration_min !== 60 ? ` · ${s.duration_min} min` : '';
+        return `<li class="acct-booking" data-booking="${b.session_id}">
+          <span class="acct-when">${esc(whenLabel(s.starts_at))}</span>
+          <span class="acct-what">${esc(s.classes?.name || 'Class')}${esc(dur)} — ${esc(s.teachers?.name || 'TBA')} · ${esc(s.studios?.name || '')}</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-cancel="${b.session_id}">Cancel</button>
+        </li>`;
+      }).join('');
+      list.hidden = false;
+    }
+
+    document.getElementById('acct-booking-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-cancel]');
+      if (!btn) return;
+      btn.disabled = true;
+      btn.textContent = '…';
+      const { error } = await supabase.rpc('cancel_booking', { p_session_id: Number(btn.dataset.cancel) });
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = 'Cancel';
+        console.error(error);
+        return;
+      }
+      await renderBookings();
+    });
 
     document.getElementById('signout-link').addEventListener('click', async (e) => {
       e.preventDefault();
@@ -88,4 +151,21 @@ import Base from '../layouts/Base.astro';
   .acct-muted { color: var(--text-soft); font-size: 0.95rem; }
 
   .acct-card .btn { margin-top: 0.6rem; }
+
+  .acct-list { list-style: none; margin: 0 0 0.4rem; padding: 0; display: grid; gap: 0.7rem; }
+  .acct-list[hidden] { display: none; }
+
+  .acct-booking {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 1rem;
+    align-items: center;
+    padding: 0.8rem 1rem;
+    border: 1.5px solid var(--blue);
+    border-radius: 10px;
+  }
+
+  .acct-when { font-weight: 700; color: var(--purple-dark); font-size: 0.92rem; }
+  .acct-what { grid-column: 1; color: var(--text-soft); font-size: 0.9rem; }
+  .acct-booking .btn { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
 </style>
