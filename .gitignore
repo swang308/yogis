@@ -11,3 +11,6 @@ _deploy.zip
 
 # os / editor
 .DS_Store
+
+# personal notes, not for the public repo
+INTRO.md
