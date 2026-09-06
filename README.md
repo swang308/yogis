@@ -76,7 +76,7 @@ build `npm run build`, output `dist`) and add two environment variables:
 - [x] Static site + brand design
 - [x] Git auto-deploy (Cloudflare Pages)
 - [x] Live schedule from Supabase + filters
-- [ ] Member login (Supabase Auth)
+- [x] Member login (Supabase Auth)
 - [ ] Class booking with live capacity
 - [ ] Stripe checkout for class packs & courses
 - [ ] Gated course video (Bunny Stream)

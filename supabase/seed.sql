@@ -24,30 +24,48 @@ insert into classes (name, level, duration_min) values
   ('Slow Sunday Flow',       'All levels',   60),
   ('Restorative Reset',      'All levels',   60);
 
--- Sessions for the week of Jul 13–19, 2026. Times are stored as UTC and shown
--- as-is on the site, so 07:00Z displays as 7:00 AM. capacity doubles as
--- "spots left" until real bookings exist.
-insert into sessions (class_id, teacher_id, studio_id, starts_at, duration_min, capacity) values
-  ((select id from classes where name='Sunrise Vinyasa'),        (select id from teachers where name='Marcus'), (select id from studios where name='Downtown'),  '2026-07-13T07:00:00Z', 60,  8),
-  ((select id from classes where name='Lunch Flow Express'),      (select id from teachers where name='Jules'),  (select id from studios where name='Downtown'),  '2026-07-13T12:15:00Z', 45,  5),
-  ((select id from classes where name='Slow Flow & Breathwork'),  (select id from teachers where name='Ana'),    (select id from studios where name='Riverside'), '2026-07-13T18:00:00Z', 60, 10),
-
-  ((select id from classes where name='Gentle Hatha'),            (select id from teachers where name='Priya'),  (select id from studios where name='Riverside'), '2026-07-14T09:30:00Z', 60, 12),
-  ((select id from classes where name='Strong Flow'),             (select id from teachers where name='Theo'),   (select id from studios where name='Downtown'),  '2026-07-14T18:00:00Z', 60,  4),
-  ((select id from classes where name='Candlelight Yin'),         (select id from teachers where name='Sofia'),  (select id from studios where name='Riverside'), '2026-07-14T19:30:00Z', 60,  7),
-
-  ((select id from classes where name='Sunrise Vinyasa'),         (select id from teachers where name='Marcus'), (select id from studios where name='Downtown'),  '2026-07-15T07:00:00Z', 60,  6),
-  ((select id from classes where name='Lunch Flow Express'),      (select id from teachers where name='Jules'),  (select id from studios where name='Downtown'),  '2026-07-15T12:15:00Z', 45,  9),
-  ((select id from classes where name='Yin & Restore'),           (select id from teachers where name='Sofia'),  (select id from studios where name='Riverside'), '2026-07-15T18:00:00Z', 60, 11),
-
-  ((select id from classes where name='Gentle Hatha'),            (select id from teachers where name='Priya'),  (select id from studios where name='Riverside'), '2026-07-16T09:30:00Z', 60, 12),
-  ((select id from classes where name='Power Vinyasa'),           (select id from teachers where name='Theo'),   (select id from studios where name='Downtown'),  '2026-07-16T18:00:00Z', 60,  3),
-
-  ((select id from classes where name='Sunrise Vinyasa'),         (select id from teachers where name='Marcus'), (select id from studios where name='Downtown'),  '2026-07-17T07:00:00Z', 60, 10),
-  ((select id from classes where name='Unwind: Deep Stretch'),    (select id from teachers where name='Sofia'),  (select id from studios where name='Riverside'), '2026-07-17T17:30:00Z', 60,  8),
-
-  ((select id from classes where name='Weekend Flow'),            (select id from teachers where name='Marcus'), (select id from studios where name='Downtown'),  '2026-07-18T09:00:00Z', 60, 14),
-  ((select id from classes where name='Beginners'' Workshop'),    (select id from teachers where name='Priya'),  (select id from studios where name='Riverside'), '2026-07-18T11:00:00Z', 90,  6),
-
-  ((select id from classes where name='Slow Sunday Flow'),        (select id from teachers where name='Ana'),    (select id from studios where name='Riverside'), '2026-07-19T10:00:00Z', 60,  9),
-  ((select id from classes where name='Restorative Reset'),       (select id from teachers where name='Sofia'),  (select id from studios where name='Downtown'),  '2026-07-19T17:00:00Z', 60, 12);
+-- Sessions: a recurring weekly line-up repeated for 8 weeks,
+-- Mon Oct 5 - Sun Nov 29 2026 (17 classes/week = 136 rows).
+-- Times are stored as UTC and shown as-is on the site, so 07:00 displays as
+-- 7:00 AM. capacity doubles as "spots left" until real bookings exist.
+-- To reschedule later, see supabase/reschedule-oct-nov.sql.
+with pattern (class_name, teacher_name, studio_name, dow, at_time, duration_min, capacity) as (
+  values
+    -- Monday
+    ('Sunrise Vinyasa',        'Marcus', 'Downtown',  0, '07:00', 60,  8),
+    ('Lunch Flow Express',     'Jules',  'Downtown',  0, '12:15', 45,  5),
+    ('Slow Flow & Breathwork', 'Ana',    'Riverside', 0, '18:00', 60, 10),
+    -- Tuesday
+    ('Gentle Hatha',           'Priya',  'Riverside', 1, '09:30', 60, 12),
+    ('Strong Flow',            'Theo',   'Downtown',  1, '18:00', 60,  4),
+    ('Candlelight Yin',        'Sofia',  'Riverside', 1, '19:30', 60,  7),
+    -- Wednesday
+    ('Sunrise Vinyasa',        'Marcus', 'Downtown',  2, '07:00', 60,  6),
+    ('Lunch Flow Express',     'Jules',  'Downtown',  2, '12:15', 45,  9),
+    ('Yin & Restore',          'Sofia',  'Riverside', 2, '18:00', 60, 11),
+    -- Thursday
+    ('Gentle Hatha',           'Priya',  'Riverside', 3, '09:30', 60, 12),
+    ('Power Vinyasa',          'Theo',   'Downtown',  3, '18:00', 60,  3),
+    -- Friday
+    ('Sunrise Vinyasa',        'Marcus', 'Downtown',  4, '07:00', 60, 10),
+    ('Unwind: Deep Stretch',   'Sofia',  'Riverside', 4, '17:30', 60,  8),
+    -- Saturday
+    ('Weekend Flow',           'Marcus', 'Downtown',  5, '09:00', 60, 14),
+    ('Beginners'' Workshop',   'Priya',  'Riverside', 5, '11:00', 90,  6),
+    -- Sunday
+    ('Slow Sunday Flow',       'Ana',    'Riverside', 6, '10:00', 60,  9),
+    ('Restorative Reset',      'Sofia',  'Downtown',  6, '17:00', 60, 12)
+)
+insert into sessions (class_id, teacher_id, studio_id, starts_at, duration_min, capacity)
+select
+  c.id,
+  t.id,
+  st.id,
+  ((date '2026-10-05' + p.dow::int + w.n * 7) + p.at_time::time) at time zone 'UTC',
+  p.duration_min::int,
+  p.capacity::int
+from pattern p
+cross join generate_series(0, 7) as w(n)
+join classes  c  on c.name  = p.class_name
+join teachers t  on t.name  = p.teacher_name
+join studios  st on st.name = p.studio_name;
