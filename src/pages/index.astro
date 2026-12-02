@@ -1,13 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 
-const todaysClasses = [
-  { time: '7:00 AM', name: 'Sunrise Vinyasa', teacher: 'Marcus', studio: 'Downtown', level: 'All levels', spots: 6 },
-  { time: '9:30 AM', name: 'Gentle Hatha', teacher: 'Priya', studio: 'Riverside', level: 'Beginner', spots: 12 },
-  { time: '12:15 PM', name: 'Lunch Flow Express', teacher: 'Jules', studio: 'Downtown', level: 'Intermediate', spots: 4 },
-  { time: '6:00 PM', name: 'Yin & Restore', teacher: 'Sofia', studio: 'Riverside', level: 'All levels', spots: 9 },
-];
-
 const courses = [
   {
     name: 'Foundations of Yoga',
@@ -94,22 +87,13 @@ const posts = [
     <div class="container">
       <div class="section-head">
         <div>
-          <span class="eyebrow">Today at Yogis</span>
+          <span class="eyebrow">Coming up at Yogis</span>
           <h2>Drop in whenever it suits you</h2>
         </div>
         <a href="/schedule" class="btn btn-light">View full schedule</a>
       </div>
-      <ul class="class-list">
-        {todaysClasses.map((c) => (
-          <li class="class-row card">
-            <span class="class-time">{c.time}</span>
-            <span class="class-name">{c.name}</span>
-            <span class="class-meta">with {c.teacher} · {c.studio} · {c.level}</span>
-            <span class="class-spots">{c.spots} spots left</span>
-            <a href="/schedule" class="btn btn-primary btn-sm">Book</a>
-          </li>
-        ))}
-      </ul>
+      <p id="home-status" class="home-status">Loading the next classes…</p>
+      <ul id="home-classes" class="class-list" hidden></ul>
     </div>
   </section>
 
@@ -215,6 +199,69 @@ const posts = [
       </div>
     </div>
   </section>
+
+  <script>
+    import { supabase } from '../lib/supabase.js';
+
+    const statusEl = document.getElementById('home-status');
+    const listEl = document.getElementById('home-classes');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+    ));
+    // Times are stored as UTC wall-clock and shown as entered, matching /schedule.
+    const dayLabel = (iso) =>
+      new Date(iso).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    const timeLabel = (iso) =>
+      new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+
+    async function loadNext() {
+      if (!supabase) {
+        statusEl.textContent = 'Classes will appear here once the schedule is connected.';
+        return;
+      }
+
+      const { data: sessions, error } = await supabase
+        .from('sessions')
+        .select('id, starts_at, duration_min, capacity, classes(name, level), teachers(name), studios(name)')
+        .gte('starts_at', new Date().toISOString())
+        .order('starts_at')
+        .limit(4);
+
+      if (error) {
+        console.error(error);
+        statusEl.innerHTML = 'Couldn’t load classes just now. <a href="/schedule">See the full schedule</a>.';
+        return;
+      }
+      if (!sessions.length) {
+        statusEl.innerHTML = 'No upcoming classes are scheduled right now — check back soon, or <a href="/schedule">see the schedule</a>.';
+        return;
+      }
+
+      const { data: avail } = await supabase
+        .from('session_availability')
+        .select('session_id, spots_left')
+        .in('session_id', sessions.map((s) => s.id));
+      const spotsById = Object.fromEntries((avail || []).map((a) => [a.session_id, a.spots_left]));
+
+      listEl.innerHTML = sessions.map((s) => {
+        const left = spotsById[s.id] ?? s.capacity;
+        const spots = left <= 0 ? 'Class full' : `${left} ${left === 1 ? 'spot' : 'spots'} left`;
+        const cls = s.classes || {};
+        return `<li class="class-row card">
+          <span class="class-time">${esc(dayLabel(s.starts_at))} ${esc(timeLabel(s.starts_at))}</span>
+          <span class="class-name">${esc(cls.name)}</span>
+          <span class="class-meta">with ${esc(s.teachers?.name || 'TBA')} · ${esc(s.studios?.name || '')} · ${esc(cls.level || '')}</span>
+          <span class="class-spots">${esc(spots)}</span>
+          <a href="/schedule" class="btn btn-primary btn-sm">${left <= 0 ? 'View' : 'Book'}</a>
+        </li>`;
+      }).join('');
+      statusEl.hidden = true;
+      listEl.hidden = false;
+    }
+
+    loadNext();
+  </script>
 </Base>
 
 <style>
@@ -248,7 +295,7 @@ const posts = [
   /* ===== Schedule ===== */
   .schedule { background: var(--blue); }
 
-  .class-list {
+  .schedule :global(.class-list) {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -256,20 +303,24 @@ const posts = [
     gap: 0.9rem;
   }
 
-  .class-row {
+  .schedule :global(.class-row) {
     display: grid;
-    grid-template-columns: 90px 1.2fr 1fr auto auto;
+    grid-template-columns: 130px 1.2fr 1fr auto auto;
     gap: 1rem;
     align-items: center;
     padding: 1rem 1.4rem;
   }
 
-  .class-time { font-weight: 700; color: var(--purple-dark); }
-  .class-name { font-weight: 600; }
-  .class-meta { color: var(--text-soft); font-size: 0.92rem; }
-  .class-spots { font-size: 0.88rem; color: var(--text-soft); }
+  .schedule :global(.class-time) { font-weight: 700; color: var(--purple-dark); }
+  .schedule :global(.class-name) { font-weight: 600; }
+  .schedule :global(.class-meta) { color: var(--text-soft); font-size: 0.92rem; }
+  .schedule :global(.class-spots) { font-size: 0.88rem; color: var(--text-soft); }
 
-  .btn-sm { padding: 0.5rem 1.1rem; font-size: 0.88rem; }
+  .schedule :global(.btn-sm) { padding: 0.5rem 1.1rem; font-size: 0.88rem; }
+
+  .home-status { color: var(--text); margin: 0; }
+  .home-status a { color: var(--purple-dark); font-weight: 600; }
+  .class-list[hidden] { display: none; }
 
   /* ===== Courses ===== */
   .course-banner { height: 110px; }
@@ -359,7 +410,7 @@ const posts = [
   @media (max-width: 860px) {
     .hero-inner { grid-template-columns: 1fr; }
     .hero-art { max-width: 320px; margin: 0 auto; }
-    .class-row {
+    .schedule :global(.class-row) {
       grid-template-columns: 1fr auto;
       grid-template-areas:
         'time book'
@@ -367,10 +418,10 @@ const posts = [
         'meta book'
         'spots book';
     }
-    .class-time { grid-area: time; }
-    .class-name { grid-area: name; }
-    .class-meta { grid-area: meta; }
-    .class-spots { grid-area: spots; }
-    .class-row .btn { grid-area: book; align-self: center; }
+    .schedule :global(.class-time) { grid-area: time; }
+    .schedule :global(.class-name) { grid-area: name; }
+    .schedule :global(.class-meta) { grid-area: meta; }
+    .schedule :global(.class-spots) { grid-area: spots; }
+    .schedule :global(.class-row .btn) { grid-area: book; align-self: center; }
   }
 </style>

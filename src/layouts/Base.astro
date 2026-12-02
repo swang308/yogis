@@ -38,7 +38,7 @@ const nav = [
     <header class="site-header">
       <div class="container header-inner">
         <a href="/" class="logo">yogis</a>
-        <nav aria-label="Main">
+        <nav aria-label="Main" id="main-nav">
           <ul class="nav-list">
             {nav.map((item) => (
               <li><a href={item.href}>{item.label}</a></li>
@@ -47,7 +47,12 @@ const nav = [
         </nav>
         <div class="header-actions">
           <a href="/login" class="login-link" id="nav-auth">Log in</a>
-          <a href="/schedule" class="btn btn-primary btn-sm">Book a class</a>
+          <a href="/schedule" class="btn btn-primary btn-sm header-book">Book a class</a>
+          <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">
+            <span class="nav-toggle-bar"></span>
+            <span class="nav-toggle-bar"></span>
+            <span class="nav-toggle-bar"></span>
+          </button>
         </div>
       </div>
     </header>
@@ -76,6 +81,31 @@ const nav = [
             }
           }
         } catch (e) { /* stay as Log in */ }
+      })();
+    </script>
+
+    <script is:inline>
+      // Mobile menu: open/close the nav panel under 860px.
+      (function () {
+        var btn = document.getElementById('nav-toggle');
+        var nav = document.getElementById('main-nav');
+        if (!btn || !nav) return;
+        function set(open) {
+          nav.classList.toggle('is-open', open);
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        btn.addEventListener('click', function () {
+          set(btn.getAttribute('aria-expanded') !== 'true');
+        });
+        nav.addEventListener('click', function (e) {
+          if (e.target.closest('a')) set(false);
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') set(false);
+        });
+        window.matchMedia('(min-width: 861px)').addEventListener('change', function (m) {
+          if (m.matches) set(false);
+        });
       })();
     </script>
 
@@ -199,8 +229,70 @@ const nav = [
         opacity: 0.6;
       }
 
+      .nav-toggle {
+        display: none;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        cursor: pointer;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .nav-toggle:focus-visible { outline: 2px solid var(--purple-dark); outline-offset: 2px; }
+
+      .nav-toggle-bar {
+        display: block;
+        width: 22px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--text);
+        transition: transform 0.2s ease, opacity 0.2s ease;
+      }
+
+      .nav-toggle[aria-expanded='true'] .nav-toggle-bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+      .nav-toggle[aria-expanded='true'] .nav-toggle-bar:nth-child(2) { opacity: 0; }
+      .nav-toggle[aria-expanded='true'] .nav-toggle-bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
       @media (max-width: 860px) {
-        .nav-list { display: none; }
+        .nav-toggle { display: flex; }
+
+        #main-nav {
+          display: none;
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          background: var(--cream);
+          border-bottom: 1px solid rgba(58, 53, 66, 0.12);
+          box-shadow: var(--shadow);
+        }
+
+        #main-nav.is-open { display: block; }
+
+        .nav-list {
+          flex-direction: column;
+          gap: 0;
+          padding: 0.5rem 1.25rem 1rem;
+        }
+
+        .nav-list a {
+          display: block;
+          padding: 0.85rem 0;
+          font-size: 1.05rem;
+          border-bottom: 1px solid rgba(58, 53, 66, 0.08);
+        }
+
+        .nav-list li:last-child a { border-bottom: 0; }
+      }
+
+      @media (max-width: 520px) {
+        .header-book { display: none; }
       }
     </style>
   </body>

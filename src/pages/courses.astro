@@ -24,7 +24,7 @@ import Base from '../layouts/Base.astro';
               <li>No equipment beyond a mat</li>
             </ul>
             <div class="course-foot"><span class="course-lessons">21 lessons</span><span class="course-price">$49</span></div>
-            <a href="/login" class="btn btn-primary course-btn">Get the course</a>
+            <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
           </div>
         </article>
 
@@ -39,7 +39,7 @@ import Base from '../layouts/Base.astro';
               <li>Desk-worker friendly</li>
             </ul>
             <div class="course-foot"><span class="course-lessons">28 lessons</span><span class="course-price">$59</span></div>
-            <a href="/login" class="btn btn-primary course-btn">Get the course</a>
+            <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
           </div>
         </article>
 
@@ -54,7 +54,7 @@ import Base from '../layouts/Base.astro';
               <li>Modifications for every level</li>
             </ul>
             <div class="course-foot"><span class="course-lessons">16 lessons</span><span class="course-price">$69</span></div>
-            <a href="/login" class="btn btn-primary course-btn">Get the course</a>
+            <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
           </div>
         </article>
       </div>
@@ -107,6 +107,8 @@ import Base from '../layouts/Base.astro';
   .course-price { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; color: var(--purple-dark); }
 
   .course-btn { display: block; text-align: center; margin-top: 1rem; }
+  .course-soon { cursor: default; opacity: 0.75; }
+  .course-soon:hover { transform: none; box-shadow: none; }
 
   .how-strip { background: var(--blue); }
 
