@@ -1,5 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
+
+const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿', '🍃', '🌞', '🌙', '⭐', '🔥', '🌊', '🦋', '🐘', '🐱', '🐶', '🦊', '🐼', '🌈', '💜', '☁️', '🏔️', '🌻', '🍵'];
 ---
 
 <Base title="Your account — Yogis" description="Manage your Yogis account, bookings, and courses.">
@@ -11,6 +13,25 @@ import Base from '../layouts/Base.astro';
         <span class="eyebrow">Your account</span>
         <h1 id="acct-hello">Hi there</h1>
         <p class="acct-email"><span id="acct-email"></span> · <a href="#" id="signout-link">Sign out</a></p>
+
+        <div class="card acct-card profile-card">
+          <h3>Your profile picture</h3>
+          <div class="profile-row">
+            <span class="avatar avatar-lg" id="profile-avatar"></span>
+            <div class="profile-controls">
+              <p class="acct-muted">Pick an emoji or upload a photo. It shows next to your menu in the header.</p>
+              <div class="emoji-grid" id="emoji-grid" role="group" aria-label="Choose an emoji">
+                {emojis.map((e) => <button type="button" class="emoji-btn" data-emoji={e} aria-label={`Use ${e}`}>{e}</button>)}
+              </div>
+              <div class="profile-actions">
+                <label class="btn btn-ghost btn-sm" for="photo-input">Upload photo</label>
+                <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                <button type="button" class="btn btn-ghost btn-sm" id="avatar-reset">Remove picture</button>
+              </div>
+              <p id="profile-msg" class="profile-msg" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
 
         <div class="grid-2 acct-cards">
           <div class="card acct-card">
@@ -34,6 +55,125 @@ import Base from '../layouts/Base.astro';
 
     const loading = document.getElementById('acct-loading');
 
+    // ===== Profile picture =====
+
+    const AV_KEY = 'yogis-avatar';
+    const msgEl = document.getElementById('profile-msg');
+    const say = (text, isErr) => {
+      msgEl.textContent = text || '';
+      msgEl.className = `profile-msg${isErr ? ' is-err' : ''}`;
+    };
+
+    // Square-crop and shrink in the browser so uploads are small (~20-40 KB).
+    async function resizeToSquare(file, size) {
+      const bmp = await createImageBitmap(file);
+      const side = Math.min(bmp.width, bmp.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';                       // JPEG has no transparency
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+      if (bmp.close) bmp.close();
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', 0.88);
+      });
+    }
+
+    function initProfile(user, member) {
+      let current = { emoji: member?.avatar_emoji || null, path: member?.avatar_path || null };
+      const meta = user.user_metadata || {};
+      const profileAvatar = document.getElementById('profile-avatar');
+
+      const toCache = () => {
+        const base = { uid: user.id, kind: 'none', value: '', t: Date.now() };
+        if (current.path) {
+          return { ...base, kind: 'photo', value: supabase.storage.from('avatars').getPublicUrl(current.path).data.publicUrl };
+        }
+        if (current.emoji) return { ...base, kind: 'emoji', value: current.emoji };
+        return base;
+      };
+
+      // Redraw the big preview and the header, and refresh the cache.
+      function show() {
+        const c = toCache();
+        try { localStorage.setItem(AV_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
+        window.yogisRenderAvatar(profileAvatar, c, meta, user.email);
+        window.yogisRenderAvatar(document.getElementById('avatar'), c, meta, user.email);
+        document.querySelectorAll('.emoji-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.emoji === current.emoji));
+        });
+      }
+
+      // Save to the member row; returns true on success.
+      async function save(next) {
+        const { data, error } = await supabase
+          .from('members').update(next).eq('id', user.id).select('id');
+        if (error || !data?.length) {
+          console.error(error);
+          say('Could not save your picture. Please try again.', true);
+          return false;
+        }
+        return true;
+      }
+
+      // Best-effort cleanup of an old uploaded photo.
+      const removeFile = (path) => { if (path) supabase.storage.from('avatars').remove([path]).catch(() => {}); };
+
+      document.getElementById('emoji-grid').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-emoji]');
+        if (!btn) return;
+        say('Saving…');
+        const old = current.path;
+        if (!(await save({ avatar_emoji: btn.dataset.emoji, avatar_path: null }))) return;
+        current = { emoji: btn.dataset.emoji, path: null };
+        removeFile(old);
+        show();
+        say('Saved.');
+      });
+
+      document.getElementById('avatar-reset').addEventListener('click', async () => {
+        say('Saving…');
+        const old = current.path;
+        if (!(await save({ avatar_emoji: null, avatar_path: null }))) return;
+        current = { emoji: null, path: null };
+        removeFile(old);
+        show();
+        say('Picture removed.');
+      });
+
+      const photoInput = document.getElementById('photo-input');
+      photoInput.addEventListener('change', async () => {
+        const file = photoInput.files?.[0];
+        photoInput.value = '';                       // allow picking the same file again
+        if (!file) return;
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return say('Please choose a JPG, PNG, or WebP image.', true);
+        if (file.size > 8 * 1024 * 1024) return say('That image is too large (8 MB max).', true);
+
+        say('Uploading…');
+        let blob;
+        try { blob = await resizeToSquare(file, 256); }
+        catch (err) { console.error(err); return say('Could not read that image. Try another one.', true); }
+
+        const path = `${user.id}/${Date.now()}.jpg`;
+        const { error: upErr } = await supabase.storage
+          .from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+        if (upErr) {
+          console.error(upErr);
+          return say('Upload failed. Please try again.', true);
+        }
+
+        const old = current.path;
+        if (!(await save({ avatar_path: path, avatar_emoji: null }))) { removeFile(path); return; }
+        current = { emoji: null, path };
+        removeFile(old);
+        show();
+        say('Photo updated.');
+      });
+
+      show();
+    }
+
     async function init() {
       if (!supabase) { window.location.replace('/login'); return; }
       const { data: { session } } = await supabase.auth.getSession();
@@ -45,11 +185,12 @@ import Base from '../layouts/Base.astro';
       // Profile row (auto-created at signup by the DB trigger)
       const { data: member } = await supabase
         .from('members')
-        .select('full_name')
+        .select('full_name, avatar_emoji, avatar_path')
         .eq('id', user.id)
         .maybeSingle();
       const name = member?.full_name || user.user_metadata?.full_name || '';
       document.getElementById('acct-hello').textContent = name ? `Hi, ${name}` : 'Hi there';
+      initProfile(user, member);
 
       await renderBookings();
 
@@ -130,6 +271,7 @@ import Base from '../layouts/Base.astro';
     document.getElementById('signout-link').addEventListener('click', async (e) => {
       e.preventDefault();
       if (supabase) await supabase.auth.signOut();
+      try { localStorage.removeItem('yogis-avatar'); } catch (err) { /* ignore */ }
       window.location.href = '/';
     });
 
@@ -145,6 +287,40 @@ import Base from '../layouts/Base.astro';
   .acct-email { color: var(--text-soft); margin-bottom: 2rem; }
 
   .acct-cards { margin-top: 1rem; }
+
+  .profile-card { margin-bottom: 1.5rem; }
+
+  .profile-row { display: flex; gap: 1.5rem; align-items: flex-start; }
+
+  .profile-controls { flex: 1; min-width: 0; }
+
+  .emoji-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.8rem 0 1rem; }
+
+  .emoji-btn {
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 1.5px solid var(--blue);
+    border-radius: 10px;
+    background: var(--white);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .emoji-btn:hover { border-color: var(--purple); }
+  .emoji-btn[aria-pressed='true'] { border-color: var(--purple-dark); background: var(--cream); }
+  .emoji-btn:focus-visible { outline: 2px solid var(--purple-dark); outline-offset: 2px; }
+
+  .profile-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .profile-actions .btn { margin-top: 0; cursor: pointer; }
+
+  .profile-msg { min-height: 1.4rem; margin: 0.8rem 0 0; font-size: 0.9rem; color: var(--text-soft); }
+  .profile-msg.is-err { color: #7A3B3B; }
+
+  @media (max-width: 520px) {
+    .profile-row { flex-direction: column; align-items: center; text-align: center; }
+    .emoji-grid, .profile-actions { justify-content: center; }
+  }
 
   .acct-card { padding: 1.6rem 1.8rem 1.8rem; }
 

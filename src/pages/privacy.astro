@@ -19,6 +19,7 @@ import Base from '../layouts/Base.astro';
         <li><strong>Account details:</strong> your name and email address, and a password if you sign up with email.</li>
         <li><strong>Google sign-in:</strong> if you continue with Google, we receive your name and email address from Google. We never see your Google password.</li>
         <li><strong>Bookings:</strong> which classes you have booked or cancelled.</li>
+        <li><strong>Profile picture (optional):</strong> an emoji you pick, or a photo you upload. Uploaded photos are resized in your browser and stored publicly, so anyone with the photo's link can view it. If you signed in with Google and set nothing else, the header shows your Google profile photo.</li>
       </ul>
 
       <h2>How it is used</h2>
@@ -30,7 +31,7 @@ import Base from '../layouts/Base.astro';
 
       <h2>Where it is stored</h2>
       <ul>
-        <li>Account and booking data is stored with <strong>Supabase</strong> (database and sign-in service). Passwords are stored by Supabase in hashed form.</li>
+        <li>Account and booking data, and uploaded profile photos, are stored with <strong>Supabase</strong> (database, file storage, and sign-in service). Passwords are stored by Supabase in hashed form.</li>
         <li>The site itself is hosted on <strong>Cloudflare Pages</strong>.</li>
         <li>Page fonts are loaded from <strong>Google Fonts</strong>, which means your browser contacts Google when a page loads.</li>
       </ul>

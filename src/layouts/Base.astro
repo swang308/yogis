@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import LogoMark from '../components/LogoMark.astro';
 
 interface Props {
   title?: string;
@@ -27,6 +28,7 @@ const nav = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -37,7 +39,7 @@ const nav = [
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <a href="/" class="logo">yogis</a>
+        <a href="/" class="logo" aria-label="Yogis home"><LogoMark size={36} /><span>yogis</span></a>
         <nav aria-label="Main" id="main-nav">
           <ul class="nav-list">
             {nav.map((item) => (
@@ -47,6 +49,15 @@ const nav = [
         </nav>
         <div class="header-actions">
           <a href="/login" class="login-link" id="nav-auth">Log in</a>
+          <div class="user-menu" id="user-menu" hidden>
+            <button type="button" class="avatar-btn" id="avatar-btn" aria-haspopup="true" aria-expanded="false" aria-controls="user-dropdown" aria-label="Account menu">
+              <span class="avatar" id="avatar"></span>
+            </button>
+            <div class="user-dropdown" id="user-dropdown" hidden>
+              <a href="/account">Your account</a>
+              <button type="button" id="logout-btn">Log out</button>
+            </div>
+          </div>
           <a href="/schedule" class="btn btn-primary btn-sm header-book">Book a class</a>
           <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">
             <span class="nav-toggle-bar"></span>
@@ -62,26 +73,124 @@ const nav = [
     </main>
 
     <script is:inline>
-      // Swap "Log in" -> "Account" when a Supabase session exists.
-      // Reads the token from localStorage directly so non-auth pages don't
-      // need to load the Supabase client.
+      // Header session state, rendered without loading the Supabase client so
+      // there is no flash: swap "Log in" for the avatar menu when a session
+      // token exists in localStorage. Also defines window.yogisRenderAvatar,
+      // which the account page reuses.
       (function () {
+        var AV_KEY = 'yogis-avatar';
+
+        function initialOf(meta, email) {
+          var n = (meta && (meta.full_name || meta.name)) || email || '?';
+          return String(n).trim().charAt(0).toUpperCase() || '?';
+        }
+        function safeUrl(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : ''; }
+
+        // cache = { uid, kind: 'photo' | 'emoji' | 'none', value, t }
+        window.yogisRenderAvatar = function (el, cache, meta, email) {
+          if (!el) return;
+          el.textContent = '';
+          el.classList.remove('avatar-emoji');
+          var url = '';
+          if (cache && cache.kind === 'emoji' && cache.value) {
+            el.classList.add('avatar-emoji');
+            el.textContent = cache.value;
+            return;
+          }
+          if (cache && cache.kind === 'photo') url = safeUrl(cache.value);
+          else if (!cache || cache.kind === 'none') url = safeUrl(meta && (meta.avatar_url || meta.picture)); // Google photo
+          if (url) {
+            var img = document.createElement('img');
+            img.src = url;
+            img.alt = '';
+            img.referrerPolicy = 'no-referrer';
+            img.onerror = function () { el.textContent = initialOf(meta, email); };
+            el.appendChild(img);
+            return;
+          }
+          el.textContent = initialOf(meta, email);
+        };
+
         try {
           var link = document.getElementById('nav-auth');
-          if (!link) return;
+          var menu = document.getElementById('user-menu');
+          var av = document.getElementById('avatar');
+          if (!link || !menu || !av) return;
+          var tok = null;
           for (var i = 0; i < localStorage.length; i++) {
             var k = localStorage.key(i);
             if (/^sb-.*-auth-token$/.test(k)) {
               var v = JSON.parse(localStorage.getItem(k));
-              if (v && v.access_token) {
-                link.textContent = 'Account';
-                link.setAttribute('href', '/account');
-              }
+              if (v && v.access_token) tok = v;
               break;
             }
           }
+          if (!tok) return;
+          var u = tok.user || {};
+          window.yogisUser = { id: u.id, meta: u.user_metadata || {}, email: u.email || '' };
+          var cache = null;
+          try { cache = JSON.parse(localStorage.getItem(AV_KEY)); } catch (e) {}
+          if (cache && cache.uid !== u.id) cache = null;
+          window.yogisRenderAvatar(av, cache, window.yogisUser.meta, window.yogisUser.email);
+          link.hidden = true;
+          menu.hidden = false;
         } catch (e) { /* stay as Log in */ }
       })();
+    </script>
+
+    <script>
+      // Avatar menu, log out, and a refresh of the cached profile picture.
+      const AV_KEY = 'yogis-avatar';
+      const menuBtn = document.getElementById('avatar-btn');
+      const dropdown = document.getElementById('user-dropdown');
+      const logoutBtn = document.getElementById('logout-btn');
+
+      function setOpen(open) {
+        if (!dropdown || !menuBtn) return;
+        dropdown.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', String(open));
+      }
+      menuBtn?.addEventListener('click', (e) => { e.stopPropagation(); setOpen(dropdown.hidden); });
+      document.addEventListener('click', (e) => { if (!e.target.closest('#user-menu')) setOpen(false); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+
+      logoutBtn?.addEventListener('click', async () => {
+        logoutBtn.disabled = true;
+        try {
+          const { supabase } = await import('../lib/supabase.js');
+          if (supabase) await supabase.auth.signOut();
+        } catch (err) { console.error(err); }
+        try { localStorage.removeItem(AV_KEY); } catch (err) { /* ignore */ }
+        window.location.href = '/';
+      });
+
+      // The picture is cached in localStorage. On a new device (or after 12h)
+      // fetch the member's profile once and refresh the cache.
+      async function refreshAvatar(user) {
+        try {
+          const { supabase } = await import('../lib/supabase.js');
+          if (!supabase) return;
+          const { data } = await supabase
+            .from('members').select('avatar_emoji, avatar_path').eq('id', user.id).maybeSingle();
+          if (!data) return;
+          let c = { uid: user.id, kind: 'none', value: '', t: Date.now() };
+          if (data.avatar_path) {
+            c = { ...c, kind: 'photo', value: supabase.storage.from('avatars').getPublicUrl(data.avatar_path).data.publicUrl };
+          } else if (data.avatar_emoji) {
+            c = { ...c, kind: 'emoji', value: data.avatar_emoji };
+          }
+          localStorage.setItem(AV_KEY, JSON.stringify(c));
+          window.yogisRenderAvatar(document.getElementById('avatar'), c, user.meta, user.email);
+        } catch (err) { console.error(err); }
+      }
+
+      const user = window.yogisUser;
+      if (user) {
+        let cached = null;
+        try { cached = JSON.parse(localStorage.getItem(AV_KEY)); } catch (err) { /* ignore */ }
+        const stale = !cached || cached.uid !== user.id || Date.now() - (cached.t || 0) > 12 * 3600 * 1000;
+        if (stale) refreshAvatar(user);
+      }
     </script>
 
     <script is:inline>
@@ -112,7 +221,7 @@ const nav = [
     <footer class="site-footer">
       <div class="container footer-inner">
         <div>
-          <a href="/" class="logo logo-light">yogis</a>
+          <a href="/" class="logo logo-light" aria-label="Yogis home"><LogoMark size={40} reversed /><span>yogis</span></a>
           <p class="footer-tag">Yoga for every body.</p>
         </div>
         <nav aria-label="Footer">
@@ -149,6 +258,9 @@ const nav = [
       }
 
       .logo {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
         font-family: var(--font-display);
         font-size: 1.6rem;
         font-weight: 600;
@@ -230,6 +342,56 @@ const nav = [
         font-size: 0.85rem;
         opacity: 0.6;
       }
+
+      .user-menu { position: relative; }
+
+      .avatar-btn {
+        display: block;
+        padding: 0;
+        border: 2px solid var(--purple);
+        border-radius: 50%;
+        background: transparent;
+        cursor: pointer;
+        line-height: 0;
+      }
+
+      .avatar-btn:hover { border-color: var(--purple-dark); }
+      .avatar-btn:focus-visible { outline: 2px solid var(--purple-dark); outline-offset: 2px; }
+
+      .user-dropdown {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 10px);
+        min-width: 11rem;
+        padding: 0.4rem;
+        display: grid;
+        background: var(--white);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(58, 53, 66, 0.1);
+        z-index: 60;
+      }
+
+      .user-dropdown[hidden] { display: none; }
+
+      .user-dropdown a,
+      .user-dropdown button {
+        display: block;
+        width: 100%;
+        padding: 0.6rem 0.8rem;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text);
+        font-family: var(--font-body);
+        font-size: 0.95rem;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .user-dropdown a:hover,
+      .user-dropdown button:hover { background: var(--cream); color: var(--purple-dark); }
 
       .nav-toggle {
         display: none;

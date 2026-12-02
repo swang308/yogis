@@ -30,6 +30,7 @@ Deploy: push to `master`; Cloudflare Pages rebuilds automatically.
 - Booking capacity is enforced in Postgres (`book_session`, `cancel_booking`, trigger in `supabase/booking.sql`). Keep it that way; don't move it to the client.
 - To add classes use `supabase/add-term-dec-apr.sql` (additive). NEVER run `supabase/reschedule-oct-nov.sql`; it deletes sessions and cascades to bookings.
 - After any database change, save the SQL in `supabase/` so the repo matches the database.
+- Profile pictures: emoji or uploaded photo (public `avatars` bucket, own-folder write policies in `supabase/avatars.sql`). The header avatar is cached in localStorage (`yogis-avatar`) and drawn by `window.yogisRenderAvatar` (defined in `Base.astro`).
 - `INTRO.md` and `docs/` are gitignored on purpose.
 
 ## Known next steps

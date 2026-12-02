@@ -1,0 +1,19 @@
+---
+// The Yogis emblem. `reversed` is for dark backgrounds (the footer).
+interface Props {
+  size?: number;
+  reversed?: boolean;
+}
+const { size = 36, reversed = false } = Astro.props;
+const c = reversed
+  ? { outer: '#B9D0D6', outerOp: 0.25, lav: 0.85, pur: 0.9, arc: '#F0EAE0', dot: '#3A3542' }
+  : { outer: '#B9D0D6', outerOp: 0.55, lav: 0.75, pur: 0.8, arc: '#6B5FA8', dot: '#F0EAE0' };
+---
+
+<svg viewBox="30 30 340 340" width={size} height={size} aria-hidden="true" focusable="false">
+  <circle cx="200" cy="200" r="170" fill={c.outer} opacity={c.outerOp} />
+  <circle cx="255" cy="150" r="105" fill="#B6A7CD" opacity={c.lav} />
+  <circle cx="150" cy="255" r="80" fill="#978FC4" opacity={c.pur} />
+  <path d="M60 300Q200 220 340 300" stroke={c.arc} stroke-width="8" fill="none" stroke-linecap="round" />
+  <circle cx="200" cy="118" r="26" fill={c.dot} />
+</svg>

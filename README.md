@@ -22,6 +22,8 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
   lock, so two people racing for the last spot can't both take it
 - **Homepage shows the next classes** from the same live data, and a mobile menu
   keeps navigation usable on phones
+- **Profile picture** — pick an emoji or upload a photo (resized in the browser,
+  stored in Supabase Storage); it shows in the header with a log out menu
 - Privacy and terms pages
 - Auto-deploy: every push to `master` builds and ships via Cloudflare Pages
 - Database schema ready for the next phase: course purchases and Stripe
@@ -61,6 +63,7 @@ supabase/
   schema.sql               # tables, view, RLS policies
   seed.sql                 # sample data
   booking.sql              # book/cancel functions + capacity guard
+  avatars.sql              # profile picture columns + storage bucket and policies
   add-term-dec-apr.sql     # adds a new term of classes (additive, safe to re-run)
   reschedule-oct-nov.sql   # DESTRUCTIVE: wipes sessions and bookings, avoid
 ```

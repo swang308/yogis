@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 30 340 340">
+  <title>Yogis</title>
+  <circle cx="200" cy="200" r="170" fill="#B9D0D6"/>
+  <circle cx="255" cy="150" r="105" fill="#B6A7CD"/>
+  <circle cx="150" cy="255" r="80" fill="#978FC4"/>
+  <path d="M60 300Q200 220 340 300" stroke="#6B5FA8" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <circle cx="200" cy="118" r="26" fill="#F0EAE0"/>
+</svg>
