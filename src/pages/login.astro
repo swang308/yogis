@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import GoogleButton from '../components/GoogleButton.astro';
 ---
 
 <Base title="Log in — Yogis" description="Log in to your Yogis account to book classes and access your courses.">
@@ -8,6 +9,8 @@ import Base from '../layouts/Base.astro';
       <div class="card login-card">
         <h1>Welcome back</h1>
         <p class="login-sub">Log in to book classes and access your courses.</p>
+
+        <GoogleButton />
 
         <form id="form-signin" class="login-form">
           <label for="si-email">Email</label>
