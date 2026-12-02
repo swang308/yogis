@@ -202,6 +202,7 @@ const posts = [
 
   <script>
     import { supabase } from '../lib/supabase.js';
+    import { studioNowIso } from '../lib/time.js';
 
     const statusEl = document.getElementById('home-status');
     const listEl = document.getElementById('home-classes');
@@ -224,7 +225,7 @@ const posts = [
       const { data: sessions, error } = await supabase
         .from('sessions')
         .select('id, starts_at, duration_min, capacity, classes(name, level), teachers(name), studios(name)')
-        .gte('starts_at', new Date().toISOString())
+        .gte('starts_at', studioNowIso())
         .order('starts_at')
         .limit(4);
 
