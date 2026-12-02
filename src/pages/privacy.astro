@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Privacy — Yogis" description="What Yogis collects when you create an account, how it is used, and where it is stored.">
+  <section class="section">
+    <div class="container legal">
+      <span class="eyebrow">Privacy</span>
+      <h1>Privacy policy</h1>
+      <p class="legal-meta">Last updated December 2, 2026</p>
+
+      <p class="legal-note card">
+        Yogis is a demonstration website. The classes, teachers, and studios are sample data,
+        not a real business. This page explains how the site handles the account information you enter.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li><strong>Account details:</strong> your name and email address, and a password if you sign up with email.</li>
+        <li><strong>Google sign-in:</strong> if you continue with Google, we receive your name and email address from Google. We never see your Google password.</li>
+        <li><strong>Bookings:</strong> which classes you have booked or cancelled.</li>
+      </ul>
+
+      <h2>How it is used</h2>
+      <p>
+        Only to run your account: signing you in, showing your bookings, letting you book and cancel
+        classes, and sending account emails such as email confirmation and password reset.
+        We do not sell your information.
+      </p>
+
+      <h2>Where it is stored</h2>
+      <ul>
+        <li>Account and booking data is stored with <strong>Supabase</strong> (database and sign-in service). Passwords are stored by Supabase in hashed form.</li>
+        <li>The site itself is hosted on <strong>Cloudflare Pages</strong>.</li>
+        <li>Page fonts are loaded from <strong>Google Fonts</strong>, which means your browser contacts Google when a page loads.</li>
+      </ul>
+
+      <h2>Cookies and browser storage</h2>
+      <p>
+        Your browser stores a sign-in token so you stay logged in. As built today, the site does not
+        include advertising or analytics trackers.
+      </p>
+
+      <h2>Your choices</h2>
+      <p>
+        You can cancel bookings from your account page at any time. To have your account and its data
+        deleted, email <a href="mailto:hello@yogis.example">hello@yogis.example</a>.
+      </p>
+
+      <h2>Changes</h2>
+      <p>If this policy changes, the date above will be updated.</p>
+
+      <p class="legal-links"><a href="/terms">Terms of service</a></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .legal { max-width: 720px; }
+  .legal-meta { color: var(--text-soft); margin-bottom: 1.5rem; }
+  .legal-note { padding: 1.1rem 1.4rem; margin-bottom: 2rem; background: var(--blue); }
+  .legal h2 { font-size: 1.35rem; margin-top: 2rem; }
+  .legal ul { padding-left: 1.2rem; }
+  .legal li { margin-bottom: 0.5rem; }
+  .legal-links { margin-top: 2.5rem; }
+</style>

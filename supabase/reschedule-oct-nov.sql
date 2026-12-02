@@ -3,7 +3,8 @@
 -- Paste into: Supabase dashboard -> SQL Editor -> Run.
 -- Replaces EVERY row in `sessions` with 8 weeks of the weekly pattern below
 -- (17 classes/week = 136 sessions). Rows in `bookings` that point at the old
--- sessions cascade-delete — harmless today, since booking hasn't launched.
+-- sessions cascade-delete. BOOKING IS NOW LIVE, so running this deletes real
+-- members' bookings. To add classes safely, use add-term-dec-apr.sql instead.
 --
 -- Times are stored as UTC and shown as-is on the site, so 07:00 displays as
 -- 7:00 AM. To change the weekly line-up later, edit the pattern and re-run.
