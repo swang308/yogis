@@ -16,9 +16,13 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
   from the data itself
 - Landing page, online course catalog, studio pages, beginner's guide with FAQ,
   and blog — all static, fast, and pre-rendered
-- **Accounts and booking** — sign up, log in, book a class, cancel it. Spots
+- **Accounts and booking** — sign up with email or **Google**, log in, book a
+  class, cancel it. Spots
   left counts down live, and capacity is enforced inside Postgres with a row
   lock, so two people racing for the last spot can't both take it
+- **Homepage shows the next classes** from the same live data, and a mobile menu
+  keeps navigation usable on phones
+- Privacy and terms pages
 - Auto-deploy: every push to `master` builds and ships via Cloudflare Pages
 - Database schema ready for the next phase: course purchases and Stripe
   (row-level security throughout)
@@ -45,14 +49,20 @@ src/
     studios.astro          # locations
     blog.astro             # blog index
     new-to-yogis.astro     # beginner guide + FAQ
-    login.astro            # log in
-    signup.astro           # create an account
+    login.astro            # log in (email or Google)
+    signup.astro           # create an account (email or Google)
     account.astro          # your bookings (session-guarded)
+    privacy.astro          # privacy policy
+    terms.astro            # terms of service
+  components/
+    GoogleButton.astro     # "Continue with Google" (Supabase OAuth)
   styles/global.css        # brand palette + shared components
 supabase/
   schema.sql               # tables, view, RLS policies
   seed.sql                 # sample data
   booking.sql              # book/cancel functions + capacity guard
+  add-term-dec-apr.sql     # adds a new term of classes (additive, safe to re-run)
+  reschedule-oct-nov.sql   # DESTRUCTIVE: wipes sessions and bookings, avoid
 ```
 
 ## Run it locally
@@ -74,6 +84,10 @@ Connect the repo to a Cloudflare Pages project (framework preset **Astro**,
 build `npm run build`, output `dist`) and add two environment variables:
 `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`. Every push deploys.
 
+**Google sign-in:** create an OAuth client in Google Cloud, then enable the
+Google provider in Supabase (Authentication → Providers). The button shows by
+default; set `PUBLIC_GOOGLE_AUTH=false` to hide it.
+
 ## Roadmap
 
 - [x] Static site + brand design
@@ -81,6 +95,7 @@ build `npm run build`, output `dist`) and add two environment variables:
 - [x] Live schedule from Supabase + filters
 - [x] Member login (Supabase Auth)
 - [x] Class booking with live capacity
+- [x] Google sign-in
 - [ ] Stripe checkout for class packs & courses
 - [ ] Gated course video (Bunny Stream)
 - [ ] Custom domain
