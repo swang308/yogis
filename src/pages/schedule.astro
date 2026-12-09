@@ -5,7 +5,7 @@ import Base from '../layouts/Base.astro';
 <Base title="Schedule — Yogis" description="Weekly class schedule at Yogis Downtown and Riverside. Filter by teacher, studio, and level, then book your spot.">
   <section class="section">
     <div class="container">
-      <span class="eyebrow">Weekly schedule</span>
+      <span class="eyebrow">Class schedule</span>
       <h1>Upcoming classes</h1>
       <p class="page-sub">All classes are 60 minutes unless noted. Drop-ins welcome.</p>
 
@@ -194,6 +194,8 @@ import Base from '../layouts/Base.astro';
       const m = error?.message || '';
       if (m.includes('CLASS_FULL')) return 'Sorry — that class just filled up.';
       if (m.includes('CLASS_STARTED')) return 'That class has already started.';
+      if (m.includes('CLASS_OVERLAP')) return 'You already have a class booked at that time.';
+      if (m.includes('TOO_LATE_TO_CANCEL')) return 'Cancellations close 2 hours before class.';
       if (m.includes('NOT_AUTHENTICATED')) return 'Your session expired — please log in again.';
       return 'Something went wrong. Please try again.';
     }

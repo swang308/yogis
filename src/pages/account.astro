@@ -263,6 +263,9 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
         btn.disabled = false;
         btn.textContent = 'Cancel';
         console.error(error);
+        if ((error.message || '').includes('TOO_LATE_TO_CANCEL')) {
+          alert('Cancellations close 2 hours before class. Please contact the studio.');
+        }
         return;
       }
       await renderBookings();

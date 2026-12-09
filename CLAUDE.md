@@ -36,3 +36,6 @@ Deploy: push to `master`; Cloudflare Pages rebuilds automatically.
 ## Known next steps
 
 Studio-local time zones, overlapping-booking and cancellation-cutoff rules, waitlist, class packs, Stripe (test mode first), Astro upgrade on a branch (one major version at a time).
+
+## Booking rules
+- `supabase/booking-rules.sql` (run after booking.sql): studio-time start check, overlap block (CLASS_OVERLAP), 2-hour cancel cutoff (TOO_LATE_TO_CANCEL).
