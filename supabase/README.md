@@ -1,47 +1,36 @@
 # Supabase setup
 
-The backend that will power member login, class booking, and course purchases.
-Nothing here is wired into the site yet — these are the setup steps and the
-schema, ready to go once a project exists.
+The database behind Yogis: classes, bookings, member profiles and the owner
+role. Everything runs in the Supabase **SQL Editor** (Dashboard → SQL Editor →
+New query → paste → Run).
 
-## 1. Create a project
+## Run order (new project)
 
-1. Sign up at https://supabase.com (free tier).
-2. Create a new project. Pick a region close to your studios.
-3. Save the database password somewhere safe.
+| # | File | What it does | Re-runnable? |
+|---|---|---|---|
+| 1 | `schema.sql` | Tables, `session_availability` view, row-level security | No (first time only) |
+| 2 | `seed.sql` | Sample studios, teachers, class types | No (makes duplicates) |
+| 3 | `booking.sql` | `book_session` / `cancel_booking` + capacity guard | Yes |
+| 4 | `booking-rules.sql` | Studio (Toronto) time, overlap block, 2-hour cancel cutoff | Yes |
+| 5 | `security-fixes.sql` | Members change bookings only through step 3–4 functions | Yes |
+| 6 | `avatars.sql` | Profile picture columns + `avatars` storage bucket | Yes |
+| 7 | `admin.sql` | Owner role (`admins` table, `is_admin()`), then add yourself (see bottom of file) | Yes |
+| 8 | `add-term-dec-apr.sql` | Adds a term of weekly classes; only future, only missing ones | Yes |
 
-## 2. Load the schema
+Existing project: run any file from the list you haven't run yet, in order.
 
-Open the project's **SQL Editor**, paste the contents of [`schema.sql`](./schema.sql),
-and run it. This creates the tables (studios, teachers, classes, sessions,
-members, bookings, courses, lessons, purchases), a `session_availability` view,
-and row-level-security policies.
+## Keys
 
-## 3. Copy your keys
+Project Settings → API Keys: copy the Project URL and the publishable (anon)
+key into `.env` as `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, and add
+the same two variables in Cloudflare Pages → Settings → Variables. Never put
+the secret (service role) key in the site.
 
-Go to **Project Settings → API** and copy:
+## Safety rules
 
-- Project URL  → `PUBLIC_SUPABASE_URL`
-- `anon` public key → `PUBLIC_SUPABASE_ANON_KEY`
-
-Put them in a local `.env` (copy `.env.example`). In Cloudflare Pages, add the
-same two variables under **Settings → Environment variables** so production
-builds can read them.
-
-## 4. Seed some data (optional)
-
-Add a couple of studios, teachers, and classes via the Supabase **Table editor**,
-or ask me to write a `seed.sql` from the data currently on the site.
-
-## What comes next (once the project is live)
-
-- Wire the login page to Supabase Auth (email + magic link or password).
-- Read `/schedule` from `sessions` + `session_availability` instead of the
-  hardcoded array, so the filters query real data.
-- Make the "Book" buttons create rows in `bookings`.
-- Add Stripe Checkout for class packs and course purchases; a webhook writes
-  to `purchases` using the service-role key.
-
-Note: booking and auth need JavaScript in the browser (client-side Supabase
-calls) or the Cloudflare adapter for server routes. We'll pick the approach
-when we start this step.
+- Never `delete from sessions`: deleting a class also deletes everyone's
+  bookings for it.
+- Save every change you make in the SQL Editor as a file here, and add it to
+  the table above, so the repo matches the database.
+- The free tier has no automatic backups: export (Database → Backups, or
+  `pg_dump`) before big changes.

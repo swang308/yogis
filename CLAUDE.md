@@ -11,7 +11,7 @@ on Cloudflare Pages. Live: https://yogis-site.pages.dev. Content is sample data.
 - Never ask her to paste secrets (`.env`, Supabase secret key, Google client secret, Stripe secret key).
 - End each step with how to test it (`npm run dev`) and how it deploys.
 
-## Commands
+## Commands (Node >= 22.23.4, Astro 7)
 
 ```bash
 npm install
@@ -25,17 +25,23 @@ Deploy: push to `master`; Cloudflare Pages rebuilds automatically.
 
 - Env vars are `PUBLIC_*` and baked in at build time (see `.env.example`).
   If `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` are missing, the Supabase client is null.
-- Class times are stored as UTC but shown exactly as entered (wall-clock). There is no per-studio time zone yet.
+- Class times are stored as UTC but mean Toronto wall-clock time. In the browser compare with `studioNowIso()` from `src/lib/time.js`, never `new Date()`. In SQL use `studio_now()` / `studio_wall()` (booking-rules.sql).
+- Studio content (prices, studios, courses, posts, contact email, cancel cutoff hours) lives ONLY in `src/data/site.js`. Never type a price, address or email into a page.
+- `cancelCutoffHours` in site.js must match `interval '2 hours'` in booking-rules.sql.
+- Members cannot write to `bookings` directly (security-fixes.sql). All booking changes go through `book_session` / `cancel_booking`; put new rules there.
+- Schedule fetches `session_availability` only for the shown session ids (Supabase returns at most 1,000 rows per request).
 - Pages that render rows with JS need `is:global` or `:global()` styles (Astro scopes CSS otherwise).
 - Booking capacity is enforced in Postgres (`book_session`, `cancel_booking`, trigger in `supabase/booking.sql`). Keep it that way; don't move it to the client.
-- To add classes use `supabase/add-term-dec-apr.sql` (additive). NEVER run `supabase/reschedule-oct-nov.sql`; it deletes sessions and cascades to bookings.
+- To add classes use `supabase/add-term-dec-apr.sql` (additive). Never delete rows from `sessions`; it cascades to bookings.
+- SQL run order is in `supabase/README.md`. Add new SQL files there too.
 - After any database change, save the SQL in `supabase/` so the repo matches the database.
 - Profile pictures: emoji or uploaded photo (public `avatars` bucket, own-folder write policies in `supabase/avatars.sql`). The header avatar is cached in localStorage (`yogis-avatar`) and drawn by `window.yogisRenderAvatar` (defined in `Base.astro`).
 - `INTRO.md` and `docs/` are gitignored on purpose.
 
 ## Known next steps
 
-Studio-local time zones, overlapping-booking and cancellation-cutoff rules, waitlist, class packs, Stripe (test mode first), Astro upgrade on a branch (one major version at a time).
+Owner page (/admin), waitlist, class packs, Stripe (test mode first), real photos, a real contact email in site.js.
 
 ## Booking rules
 - `supabase/booking-rules.sql` (run after booking.sql): studio-time start check, overlap block (CLASS_OVERLAP), 2-hour cancel cutoff (TOO_LATE_TO_CANCEL).
+- `supabase/admin.sql`: `admins` table + `is_admin()`; admins can insert/update/delete studios/teachers/classes/sessions, read all bookings/members, call `admin_session_roster(session_id)`. Never add an is_admin column to members (members can update their own row).

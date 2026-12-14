@@ -1,50 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
 
-const courses = [
-  {
-    name: 'Foundations of Yoga',
-    desc: '21 days to a confident practice. Learn breath, alignment, and the poses you\'ll meet in every class.',
-    lessons: 21,
-    price: '$49',
-    accent: 'var(--blue)',
-  },
-  {
-    name: 'Flexibility Reset',
-    desc: 'A 4-week deep-stretch series for tight hips, hamstrings, and shoulders. Practice anywhere, 20 minutes a day.',
-    lessons: 28,
-    price: '$59',
-    accent: 'var(--lavender)',
-  },
-  {
-    name: 'Strong Flow',
-    desc: 'Build strength and balance with progressive vinyasa. Arm balances and inversions, broken down step by step.',
-    lessons: 16,
-    price: '$69',
-    accent: 'var(--purple)',
-  },
-];
+import { courses, studios, posts, prices, money } from '../data/site.js';
 
-const studios = [
-  {
-    name: 'Yogis Downtown',
-    desc: 'Our flagship studio — two light-filled practice rooms, showers, and a tea bar in the heart of the city.',
-    address: '128 Main Street',
-    accent: 'var(--blue)',
-  },
-  {
-    name: 'Yogis Riverside',
-    desc: 'A calm space by the water. Smaller classes, warm wood floors, and sunset views from the mat.',
-    address: '4 River Walk',
-    accent: 'var(--lavender)',
-  },
-];
-
-const posts = [
-  { title: 'What to expect in your first yoga class', date: 'Jul 2, 2026', href: '/blog' },
-  { title: '5 morning stretches that take 5 minutes', date: 'Jun 24, 2026', href: '/blog' },
-  { title: 'Yin vs. restorative: which one do you need?', date: 'Jun 15, 2026', href: '/blog' },
-];
+const latestPosts = posts.slice(0, 3);
 ---
 
 <Base>
@@ -62,7 +21,7 @@ const posts = [
           <a href="/schedule" class="btn btn-primary">Book a class</a>
           <a href="/courses" class="btn btn-ghost">Explore online courses</a>
         </div>
-        <p class="hero-note">New here? Get your first week of unlimited classes for <strong>$25</strong>.</p>
+        <p class="hero-note">New here? Get your first week of unlimited classes for <strong>{money(prices.introWeek)}</strong>.</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="presentation">
@@ -113,10 +72,10 @@ const posts = [
             <div class="course-banner" style={`background:${course.accent}`}></div>
             <div class="course-body">
               <h3>{course.name}</h3>
-              <p>{course.desc}</p>
+              <p>{course.summary}</p>
               <div class="course-foot">
                 <span class="course-lessons">{course.lessons} lessons</span>
-                <span class="course-price">{course.price}</span>
+                <span class="course-price">{money(course.price)}</span>
               </div>
             </div>
           </article>
@@ -130,7 +89,7 @@ const posts = [
     <div class="container new-inner">
       <div>
         <span class="eyebrow">New to Yogis?</span>
-        <h2>Your first week, unlimited — $25</h2>
+        <h2>Your first week, unlimited — {money(prices.introWeek)}</h2>
         <p>
           Try every class, every teacher, both studios. We'll help you find the style
           that fits. No experience, flexibility, or fancy leggings required.
@@ -155,8 +114,8 @@ const posts = [
           <article class="card studio-card">
             <div class="studio-banner" style={`background:${s.accent}`}></div>
             <div class="studio-body">
-              <h3>{s.name}</h3>
-              <p>{s.desc}</p>
+              <h3>{s.title}</h3>
+              <p>{s.summary}</p>
               <p class="studio-address">{s.address}</p>
             </div>
           </article>
@@ -176,9 +135,9 @@ const posts = [
         <a href="/blog" class="btn btn-light">All posts</a>
       </div>
       <ul class="post-list">
-        {posts.map((post) => (
+        {latestPosts.map((post) => (
           <li>
-            <a href={post.href} class="post-link">
+            <a href="/blog" class="post-link">
               <span class="post-title">{post.title}</span>
               <span class="post-date">{post.date}</span>
             </a>

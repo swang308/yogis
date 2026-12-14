@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { contactEmail } from '../data/site.js';
 ---
 
 <Base title="Privacy — Yogis" description="What Yogis collects when you create an account, how it is used, and where it is stored.">
@@ -45,7 +46,7 @@ import Base from '../layouts/Base.astro';
       <h2>Your choices</h2>
       <p>
         You can cancel bookings from your account page at any time. To have your account and its data
-        deleted, email <a href="mailto:hello@yogis.example">hello@yogis.example</a>.
+        deleted, email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
       </p>
 
       <h2>Changes</h2>

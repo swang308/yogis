@@ -24,7 +24,16 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
   keeps navigation usable on phones
 - **Profile picture** — pick an emoji or upload a photo (resized in the browser,
   stored in Supabase Storage); it shows in the header with a log out menu
-- Privacy and terms pages
+- **Booking rules in the database** — no booking a class that has started
+  (in Toronto studio time), no two overlapping classes, and no cancelling in
+  the last 2 hours. Members can only change bookings through these checks
+- **Owner role** — an `admins` table; only admins can add or change classes,
+  teachers and studios, or see who booked a class
+- Privacy and terms pages, a "page not found" page, a sitemap, and
+  accessibility basics (skip link, current-page menu marker, contrast checked
+  with axe)
+- **Studio content in one file** — prices, studios, courses, blog posts and the
+  contact email live in `src/data/site.js`
 - Auto-deploy: every push to `master` builds and ships via Cloudflare Pages
 - Database schema ready for the next phase: course purchases and Stripe
   (row-level security throughout)
@@ -33,7 +42,7 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
 
 | Layer | Tech | Cost |
 |---|---|---|
-| Framework | [Astro](https://astro.build) — static-first, JS only where needed | free |
+| Framework | [Astro](https://astro.build) 7 — static-first, JS only where needed | free |
 | Hosting + CI | Cloudflare Pages, auto-deploy from this repo | free |
 | Database | Supabase (Postgres + RLS), read from the browser | free |
 | Fonts / design | Fraunces + system stack, hand-rolled CSS, no framework | free |
@@ -42,8 +51,10 @@ with Astro, Cloudflare Pages, and Supabase, running on **$0/month** free tiers.
 
 ```
 src/
-  layouts/Base.astro       # shared nav + footer
+  data/site.js             # studio content: prices, studios, courses, posts, contact email
+  layouts/Base.astro       # shared head, nav + footer
   lib/supabase.js          # database client
+  lib/time.js              # studio time helpers (class times are Toronto wall-clock)
   pages/                   # one file = one route
     index.astro            # landing
     schedule.astro         # live schedule (fetches from Supabase)
@@ -53,19 +64,24 @@ src/
     new-to-yogis.astro     # beginner guide + FAQ
     login.astro            # log in (email or Google)
     signup.astro           # create an account (email or Google)
-    account.astro          # your bookings (session-guarded)
+    account.astro          # your bookings + profile picture (session-guarded)
+    reset-password.astro   # set a new password from the email link
     privacy.astro          # privacy policy
     terms.astro            # terms of service
+    404.astro              # page not found
   components/
     GoogleButton.astro     # "Continue with Google" (Supabase OAuth)
+    LogoMark.astro         # the logo
   styles/global.css        # brand palette + shared components
-supabase/
+supabase/                  # run in this order — see supabase/README.md
   schema.sql               # tables, view, RLS policies
   seed.sql                 # sample data
   booking.sql              # book/cancel functions + capacity guard
+  booking-rules.sql        # studio time, overlap block, 2-hour cancel cutoff
+  security-fixes.sql       # bookings change only through the functions above
   avatars.sql              # profile picture columns + storage bucket and policies
+  admin.sql                # owner (admin) role
   add-term-dec-apr.sql     # adds a new term of classes (additive, safe to re-run)
-  reschedule-oct-nov.sql   # DESTRUCTIVE: wipes sessions and bookings, avoid
 ```
 
 ## Run it locally
@@ -77,9 +93,14 @@ cp .env.example .env        # fill in your Supabase URL + publishable key
 npm run dev                 # http://localhost:4321
 ```
 
-**Database:** create a free [Supabase](https://supabase.com) project, run
-`supabase/schema.sql` in its SQL editor, then `supabase/seed.sql` for sample
-data. Keys live in Project Settings → API Keys.
+Needs Node 22.23.4 or newer (`node -v`).
+
+**Database:** create a free [Supabase](https://supabase.com) project and run the
+files in `supabase/` in the order listed in [supabase/README.md](supabase/README.md).
+Keys live in Project Settings → API Keys.
+
+**Content:** prices, studios, courses, blog posts and the contact email are in
+`src/data/site.js`. The class timetable is in the database.
 
 ## Deploy
 
@@ -99,6 +120,8 @@ default; set `PUBLIC_GOOGLE_AUTH=false` to hide it.
 - [x] Member login (Supabase Auth)
 - [x] Class booking with live capacity
 - [x] Google sign-in
+- [x] Booking rules (studio time, overlap, cancel cutoff)
+- [x] Owner role in the database
 - [ ] Stripe checkout for class packs & courses
 - [ ] Gated course video (Bunny Stream)
 - [ ] Custom domain

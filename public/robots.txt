@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /account/
+Disallow: /reset-password/
+
+Sitemap: https://yogis-site.pages.dev/sitemap-index.xml

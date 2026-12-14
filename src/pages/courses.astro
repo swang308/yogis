@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { courses, money } from '../data/site.js';
 ---
 
 <Base title="Online Courses — Yogis" description="Guided online yoga courses from Yogis. Practice anywhere, at your pace.">
@@ -13,50 +14,20 @@ import Base from '../layouts/Base.astro';
       </p>
 
       <div class="grid-3">
-        <article class="card course-card">
-          <div class="course-banner" style="background:var(--blue)"></div>
-          <div class="course-body">
-            <h3>Foundations of Yoga</h3>
-            <p>21 days to a confident practice. Learn breath, alignment, and the poses you'll meet in every class.</p>
-            <ul class="course-points">
-              <li>Daily 15–25 minute classes</li>
-              <li>Pose library with alignment cues</li>
-              <li>No equipment beyond a mat</li>
-            </ul>
-            <div class="course-foot"><span class="course-lessons">21 lessons</span><span class="course-price">$49</span></div>
-            <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
-          </div>
-        </article>
-
-        <article class="card course-card">
-          <div class="course-banner" style="background:var(--lavender)"></div>
-          <div class="course-body">
-            <h3>Flexibility Reset</h3>
-            <p>A 4-week deep-stretch series for tight hips, hamstrings, and shoulders. 20 minutes a day.</p>
-            <ul class="course-points">
-              <li>Progressive week-by-week plan</li>
-              <li>Morning and evening variants</li>
-              <li>Desk-worker friendly</li>
-            </ul>
-            <div class="course-foot"><span class="course-lessons">28 lessons</span><span class="course-price">$59</span></div>
-            <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
-          </div>
-        </article>
-
-        <article class="card course-card">
-          <div class="course-banner" style="background:var(--purple)"></div>
-          <div class="course-body">
-            <h3>Strong Flow</h3>
-            <p>Build strength and balance with progressive vinyasa. Arm balances and inversions, step by step.</p>
-            <ul class="course-points">
-              <li>4 phases, 4 lessons each</li>
-              <li>Drills for crow, headstand, handstand</li>
-              <li>Modifications for every level</li>
-            </ul>
-            <div class="course-foot"><span class="course-lessons">16 lessons</span><span class="course-price">$69</span></div>
-            <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
-          </div>
-        </article>
+        {courses.map((c) => (
+          <article class="card course-card">
+            <div class="course-banner" style={`background:${c.accent}`}></div>
+            <div class="course-body">
+              <h2 class="course-title">{c.name}</h2>
+              <p>{c.summary}</p>
+              <ul class="course-points">
+                {c.points.map((pt) => <li>{pt}</li>)}
+              </ul>
+              <div class="course-foot"><span class="course-lessons">{c.lessons} lessons</span><span class="course-price">{money(c.price)}</span></div>
+              <span class="btn btn-ghost course-btn course-soon" aria-disabled="true">Coming soon</span>
+            </div>
+          </article>
+        ))}
       </div>
     </div>
   </section>
@@ -127,12 +98,13 @@ import Base from '../layouts/Base.astro';
     margin-bottom: 0.8rem;
   }
 
-  .how-step p { color: var(--text-soft); font-size: 0.95rem; }
+  .how-step p { color: var(--text); font-size: 0.95rem; }
+  .course-title { font-size: 1.25rem; }
 
   .guarantee {
     text-align: center;
     margin: 2.5rem 0 0;
     font-weight: 600;
-    color: var(--purple-dark);
+    color: var(--text);
   }
 </style>

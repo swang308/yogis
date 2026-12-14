@@ -4,7 +4,7 @@ import Base from '../layouts/Base.astro';
 const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿', '🍃', '🌞', '🌙', '⭐', '🔥', '🌊', '🦋', '🐘', '🐱', '🐶', '🦊', '🐼', '🌈', '💜', '☁️', '🏔️', '🌻', '🍵'];
 ---
 
-<Base title="Your account — Yogis" description="Manage your Yogis account, bookings, and courses.">
+<Base title="Your account — Yogis" description="Manage your Yogis account, bookings, and courses." noindex>
   <section class="section">
     <div class="container account-wrap">
       <p id="acct-loading" class="acct-status">Loading your account…</p>
@@ -15,7 +15,7 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
         <p class="acct-email"><span id="acct-email"></span> · <a href="#" id="signout-link">Sign out</a></p>
 
         <div class="card acct-card profile-card">
-          <h3>Your profile picture</h3>
+          <h2 class="acct-h">Your profile picture</h2>
           <div class="profile-row">
             <span class="avatar avatar-lg" id="profile-avatar"></span>
             <div class="profile-controls">
@@ -35,13 +35,13 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
 
         <div class="grid-2 acct-cards">
           <div class="card acct-card">
-            <h3>Your bookings</h3>
+            <h2 class="acct-h">Your bookings</h2>
             <p id="acct-bookings" class="acct-muted">Loading your classes…</p>
             <ul id="acct-booking-list" class="acct-list" hidden></ul>
             <a href="/schedule" class="btn btn-ghost">See the schedule</a>
           </div>
           <div class="card acct-card">
-            <h3>Your courses</h3>
+            <h2 class="acct-h">Your courses</h2>
             <p class="acct-muted">No courses yet. Online course purchases are coming with our full launch.</p>
             <a href="/courses" class="btn btn-ghost">Browse courses</a>
           </div>
@@ -52,6 +52,8 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
 
   <script>
     import { supabase } from '../lib/supabase.js';
+    import { studioNowIso } from '../lib/time.js';
+    import { cancelCutoffHours } from '../data/site.js';
 
     const loading = document.getElementById('acct-loading');
 
@@ -225,7 +227,8 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
         return;
       }
 
-      const now = new Date();
+      // Class times mean studio wall-clock time, so compare with studio "now".
+      const now = new Date(studioNowIso());
       const upcoming = (data || [])
         .filter((b) => b.sessions && new Date(b.sessions.starts_at) > now)
         .sort((a, b) => a.sessions.starts_at.localeCompare(b.sessions.starts_at));
@@ -264,7 +267,7 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
         btn.textContent = 'Cancel';
         console.error(error);
         if ((error.message || '').includes('TOO_LATE_TO_CANCEL')) {
-          alert('Cancellations close 2 hours before class. Please contact the studio.');
+          alert(`Cancellations close ${cancelCutoffHours} hours before class. Please contact the studio.`);
         }
         return;
       }
@@ -347,4 +350,5 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
   .acct-when { font-weight: 700; color: var(--purple-dark); font-size: 0.92rem; }
   .acct-what { grid-column: 1; color: var(--text-soft); font-size: 0.9rem; }
   .acct-booking .btn { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
+  .acct-h { font-size: 1.25rem; }
 </style>

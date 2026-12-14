@@ -1,8 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
+import { studios, contactEmail } from '../data/site.js';
 ---
 
-<Base title="Studios — Yogis" description="Visit Yogis Downtown and Yogis Riverside. Locations, hours, and amenities.">
+<Base title="Studios — Yogis" description={`Visit ${studios.map((st) => st.title).join(' and ')}. Locations, hours, and amenities.`}>
   <section class="section">
     <div class="container">
       <span class="eyebrow">Our studios</span>
@@ -10,52 +11,31 @@ import Base from '../layouts/Base.astro';
       <p class="page-sub">Every membership and class pack works at both locations.</p>
 
       <div class="grid-2">
-        <article class="card studio-card">
-          <div class="studio-banner" style="background:var(--blue)"></div>
-          <div class="studio-body">
-            <h2>Yogis Downtown</h2>
-            <p>
-              Our flagship studio — two light-filled practice rooms, showers, and a tea bar
-              in the heart of the city. Arrive early, stay late.
-            </p>
-            <ul class="studio-facts">
-              <li><strong>Address:</strong> 128 Main Street</li>
-              <li><strong>Hours:</strong> Mon–Fri 6:30a–9p · Sat–Sun 8a–6p</li>
-              <li><strong>Amenities:</strong> showers, lockers, mat &amp; towel rental, tea bar</li>
-              <li><strong>Getting here:</strong> 2 min from Central Station · bike racks out front</li>
-            </ul>
-            <div class="studio-actions">
-              <a href="/schedule" class="btn btn-primary">See classes here</a>
+        {studios.map((st) => (
+          <article class="card studio-card">
+            <div class="studio-banner" style={`background:${st.accent}`}></div>
+            <div class="studio-body">
+              <h2>{st.title}</h2>
+              <p>{st.about}</p>
+              <ul class="studio-facts">
+                <li><strong>Address:</strong> {st.address}</li>
+                <li><strong>Hours:</strong> {st.hours}</li>
+                <li><strong>Amenities:</strong> {st.amenities}</li>
+                <li><strong>Getting here:</strong> {st.gettingHere}</li>
+              </ul>
+              <div class="studio-actions">
+                <a href={`/schedule?studio=${encodeURIComponent(st.name)}`} class="btn btn-primary">See classes here</a>
+              </div>
             </div>
-          </div>
-        </article>
-
-        <article class="card studio-card">
-          <div class="studio-banner" style="background:var(--lavender)"></div>
-          <div class="studio-body">
-            <h2>Yogis Riverside</h2>
-            <p>
-              A calm space by the water. Smaller classes, warm wood floors, and sunset views
-              from the mat. Home of our yin, restorative, and beginner programs.
-            </p>
-            <ul class="studio-facts">
-              <li><strong>Address:</strong> 4 River Walk</li>
-              <li><strong>Hours:</strong> Mon–Fri 8a–8:30p · Sat–Sun 9a–5p</li>
-              <li><strong>Amenities:</strong> lockers, mat &amp; towel rental, changing rooms</li>
-              <li><strong>Getting here:</strong> riverside path · free 2-hr parking on River Rd</li>
-            </ul>
-            <div class="studio-actions">
-              <a href="/schedule" class="btn btn-primary">See classes here</a>
-            </div>
-          </div>
-        </article>
+          </article>
+        ))}
       </div>
 
       <div class="visit-note card">
-        <h3>First visit?</h3>
+        <h2 class="visit-title">First visit?</h2>
         <p>
           Come 15 minutes early and we'll show you around. Mats, towels, and tea are on us
-          for your first class. Questions? Email <a href="mailto:hello@yogis.example">hello@yogis.example</a>.
+          for your first class. Questions? Email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
         </p>
       </div>
     </div>
@@ -91,4 +71,5 @@ import Base from '../layouts/Base.astro';
   }
 
   .visit-note p { margin: 0; max-width: 48rem; }
+  .visit-title { font-size: 1.25rem; }
 </style>

@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { contactEmail } from '../data/site.js';
 ---
 
 <Base title="Terms — Yogis" description="The terms for using the Yogis website and booking classes.">
@@ -41,7 +42,7 @@ import Base from '../layouts/Base.astro';
       <h2>Changes and contact</h2>
       <p>
         These terms may change, and the date above will be updated. Questions? Email
-        <a href="mailto:hello@yogis.example">hello@yogis.example</a>.
+        <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
       </p>
 
       <p class="legal-links"><a href="/privacy">Privacy policy</a></p>

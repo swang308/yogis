@@ -1,8 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
+import { prices, money } from '../data/site.js';
 ---
 
-<Base title="Schedule — Yogis" description="Weekly class schedule at Yogis Downtown and Riverside. Filter by teacher, studio, and level, then book your spot.">
+<Base title="Schedule — Yogis" description="Weekly class schedule at Yogis studios. Filter by teacher, studio, and level, then book your spot.">
   <section class="section">
     <div class="container">
       <span class="eyebrow">Class schedule</span>
@@ -38,7 +39,7 @@ import Base from '../layouts/Base.astro';
       </p>
 
       <div class="schedule-note card">
-        <p><strong>Pricing:</strong> drop-in $22 · 5-class pack $95 · 10-class pack $170 · unlimited month $129. First week unlimited for new students: <strong>$25</strong>.</p>
+        <p><strong>Pricing:</strong> drop-in {money(prices.dropIn)} · 5-class pack {money(prices.pack5)} · 10-class pack {money(prices.pack10)} · unlimited month {money(prices.unlimitedMonth)}. First week unlimited for new students: <strong>{money(prices.introWeek)}</strong>.</p>
         <a href="/new-to-yogis" class="btn btn-ghost">New here? Start here</a>
       </div>
     </div>
@@ -47,6 +48,7 @@ import Base from '../layouts/Base.astro';
   <script>
     import { supabase } from '../lib/supabase.js';
     import { studioNowIso, studioToday, addDays } from '../lib/time.js';
+    import { cancelCutoffHours } from '../data/site.js';
 
     const listEl = document.getElementById('schedule-list');
     const statusEl = document.getElementById('sched-status');
@@ -84,13 +86,12 @@ import Base from '../layouts/Base.astro';
       const { data: { session: current } } = await supabase.auth.getSession();
       session = current;
 
-      const [sessionsRes, availRes, bookingsRes] = await Promise.all([
+      const [sessionsRes, bookingsRes] = await Promise.all([
         supabase
           .from('sessions')
           .select('id, starts_at, duration_min, capacity, classes(name, level), teachers(name), studios(name)')
           .gte('starts_at', studioNowIso())   // hide classes that have already started
           .order('starts_at'),
-        supabase.from('session_availability').select('session_id, spots_left'),
         // RLS scopes this to the signed-in member's own rows.
         session
           ? supabase.from('bookings').select('session_id').eq('status', 'booked')
@@ -108,7 +109,15 @@ import Base from '../layouts/Base.astro';
         return;
       }
 
-      spotsById = Object.fromEntries((availRes.data || []).map((a) => [a.session_id, a.spots_left]));
+      // Spots left, only for the classes on this page. (Asking for the whole
+      // view would hit Supabase's 1,000-row limit once there are many past
+      // classes, and some classes would then show the wrong number.)
+      const ids = sessions.map((s) => s.id);
+      const chunks = [];
+      for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+      const availParts = await Promise.all(chunks.map((part) =>
+        supabase.from('session_availability').select('session_id, spots_left').in('session_id', part)));
+      spotsById = Object.fromEntries(availParts.flatMap((r) => r.data || []).map((a) => [a.session_id, a.spots_left]));
       bookedIds = new Set((bookingsRes.data || []).map((b) => b.session_id));
       sessionsById = Object.fromEntries(sessions.map((s) => [s.id, s]));
 
@@ -127,7 +136,7 @@ import Base from '../layouts/Base.astro';
       let html = '';
       for (const key of order) {
         const d = byDay[key];
-        html += `<div class="day-block" data-day><h3 class="day-head">${esc(d.label)} <span>${esc(d.date)}</span></h3><ul class="class-list">`;
+        html += `<div class="day-block" data-day><h2 class="day-head">${esc(d.label)} <span>${esc(d.date)}</span></h2><ul class="class-list">`;
         for (const s of d.items) {
           const cls = s.classes || {};
           const teacher = s.teachers?.name || 'TBA';
@@ -195,7 +204,7 @@ import Base from '../layouts/Base.astro';
       if (m.includes('CLASS_FULL')) return 'Sorry — that class just filled up.';
       if (m.includes('CLASS_STARTED')) return 'That class has already started.';
       if (m.includes('CLASS_OVERLAP')) return 'You already have a class booked at that time.';
-      if (m.includes('TOO_LATE_TO_CANCEL')) return 'Cancellations close 2 hours before class.';
+      if (m.includes('TOO_LATE_TO_CANCEL')) return `Cancellations close ${cancelCutoffHours} hours before class.`;
       if (m.includes('NOT_AUTHENTICATED')) return 'Your session expired — please log in again.';
       return 'Something went wrong. Please try again.';
     }
@@ -253,6 +262,14 @@ import Base from '../layouts/Base.astro';
       fill('f-teacher', teachers);
       fill('f-studio', studios);
       fill('f-level', levels);
+
+      // /schedule?studio=Downtown (from the Studios page) pre-selects a location.
+      const wanted = new URLSearchParams(location.search).get('studio');
+      const studioSel = document.getElementById('f-studio');
+      if (wanted && studios.includes(wanted) && !studioSel.dataset.fromUrl) {
+        studioSel.value = wanted;
+        studioSel.dataset.fromUrl = '1';
+      }
     }
 
     function fill(id, values) {
@@ -399,6 +416,7 @@ import Base from '../layouts/Base.astro';
   .day-block { margin-bottom: 2.2rem; }
 
   .day-head {
+    font-size: 1.25rem;
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
@@ -468,6 +486,7 @@ import Base from '../layouts/Base.astro';
   }
 
   .schedule-note p { margin: 0; max-width: 40rem; }
+  .schedule-note .btn-ghost { color: var(--text); border-color: var(--text); }
 
   @media (max-width: 860px) {
     .filter-field { flex: 1 1 100%; }

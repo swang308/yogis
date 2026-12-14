@@ -154,3 +154,24 @@ img { max-width: 100%; display: block; }
 /* Eyebrows and links sitting on tinted panels need darker text to stay readable */
 .schedule .eyebrow, .new-strip .eyebrow, .how-strip .eyebrow { color: var(--text); }
 .visit-note a, .legal-note a { color: var(--text); text-decoration: underline; }
+
+/* Keyboard users: "Skip to content" appears when tabbed to */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  background: var(--purple-dark);
+  color: var(--white);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus { top: 0.75rem; }
+main:focus { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn, .btn:hover { transition: none; transform: none; }
+}
