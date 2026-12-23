@@ -7,7 +7,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       // Private/utility pages stay out of search results.
-      filter: (page) => !/\/(account|reset-password|404)\/?$/.test(new URL(page).pathname),
+      filter: (page) => !/\/(account|reset-password|404|admin)\/?$/.test(new URL(page).pathname),
     }),
   ],
 });

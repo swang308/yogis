@@ -39,7 +39,11 @@ begin
     execute format('drop policy if exists "admin delete %1$s" on %1$I', t);
     execute format('create policy "admin insert %1$s" on %1$I for insert with check (is_admin())', t);
     execute format('create policy "admin update %1$s" on %1$I for update using (is_admin()) with check (is_admin())', t);
-    execute format('create policy "admin delete %1$s" on %1$I for delete using (is_admin())', t);
+    -- Deleting a class or class type would also delete people's bookings,
+    -- so those two get stricter delete rules in owner-guards.sql.
+    if t in ('studios', 'teachers') then
+      execute format('create policy "admin delete %1$s" on %1$I for delete using (is_admin())', t);
+    end if;
   end loop;
 end
 $p$;

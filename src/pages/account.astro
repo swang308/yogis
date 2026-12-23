@@ -218,7 +218,7 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
       // RLS limits this to the signed-in member's own rows.
       const { data, error } = await supabase
         .from('bookings')
-        .select('id, session_id, sessions(starts_at, duration_min, classes(name), teachers(name), studios(name))')
+        .select('id, session_id, sessions(starts_at, duration_min, cancelled, classes(name), teachers(name), studios(name))')
         .eq('status', 'booked');
 
       if (error) {
@@ -250,7 +250,9 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
         return `<li class="acct-booking" data-booking="${b.session_id}">
           <span class="acct-when">${esc(whenLabel(s.starts_at))}</span>
           <span class="acct-what">${esc(s.classes?.name || 'Class')}${esc(dur)} — ${esc(s.teachers?.name || 'TBA')} · ${esc(s.studios?.name || '')}</span>
-          <button type="button" class="btn btn-ghost btn-sm" data-cancel="${b.session_id}">Cancel</button>
+          ${s.cancelled
+            ? '<span class="acct-cancelled">Cancelled by studio</span>'
+            : `<button type="button" class="btn btn-ghost btn-sm" data-cancel="${b.session_id}">Cancel</button>`}
         </li>`;
       }).join('');
       list.hidden = false;
@@ -351,4 +353,5 @@ const emojis = ['🧘', '🧘‍♀️', '🧘‍♂️', '🪷', '🌸', '🌿'
   .acct-what { grid-column: 1; color: var(--text-soft); font-size: 0.9rem; }
   .acct-booking .btn { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
   .acct-h { font-size: 1.25rem; }
+  :global(.acct-cancelled) { font-size: 0.85rem; font-weight: 700; color: #7A2E2E; background: #F3D9D9; padding: 0.3rem 0.7rem; border-radius: 999px; white-space: nowrap; }
 </style>

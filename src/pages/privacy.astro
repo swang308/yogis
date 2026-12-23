@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { contactEmail } from '../data/site.js';
+import { contactEmail, cancelCutoffHours } from '../data/site.js';
 ---
 
 <Base title="Privacy — Yogis" description="What Yogis collects when you create an account, how it is used, and where it is stored.">
@@ -8,7 +8,7 @@ import { contactEmail } from '../data/site.js';
     <div class="container legal">
       <span class="eyebrow">Privacy</span>
       <h1>Privacy policy</h1>
-      <p class="legal-meta">Last updated December 2, 2026</p>
+      <p class="legal-meta">Last updated December 22, 2026</p>
 
       <p class="legal-note card">
         Yogis is a demonstration website. The classes, teachers, and studios are sample data,
@@ -30,6 +30,12 @@ import { contactEmail } from '../data/site.js';
         We do not sell your information.
       </p>
 
+      <h2>Who can see it</h2>
+      <ul>
+        <li><strong>The studio owner</strong> can see who is booked into each class: your name and email address. This lets the studio contact you about a class, for example if it is cancelled or moved.</li>
+        <li><strong>Other members</strong> never see your bookings, name, or email.</li>
+      </ul>
+
       <h2>Where it is stored</h2>
       <ul>
         <li>Account and booking data, and uploaded profile photos, are stored with <strong>Supabase</strong> (database, file storage, and sign-in service). Passwords are stored by Supabase in hashed form.</li>
@@ -45,8 +51,8 @@ import { contactEmail } from '../data/site.js';
 
       <h2>Your choices</h2>
       <p>
-        You can cancel bookings from your account page at any time. To have your account and its data
-        deleted, email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+        You can cancel a booking from your account page up to {cancelCutoffHours} hours before the class
+        starts. To have your account and its data deleted, email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
       </p>
 
       <h2>Changes</h2>

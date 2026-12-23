@@ -91,6 +91,7 @@ import { prices, money } from '../data/site.js';
           .from('sessions')
           .select('id, starts_at, duration_min, capacity, classes(name, level), teachers(name), studios(name)')
           .gte('starts_at', studioNowIso())   // hide classes that have already started
+          .eq('cancelled', false)             // owner-cancelled classes
           .order('starts_at'),
         // RLS scopes this to the signed-in member's own rows.
         session
@@ -203,6 +204,7 @@ import { prices, money } from '../data/site.js';
       const m = error?.message || '';
       if (m.includes('CLASS_FULL')) return 'Sorry — that class just filled up.';
       if (m.includes('CLASS_STARTED')) return 'That class has already started.';
+      if (m.includes('CLASS_CANCELLED')) return 'Sorry — the studio cancelled this class.';
       if (m.includes('CLASS_OVERLAP')) return 'You already have a class booked at that time.';
       if (m.includes('TOO_LATE_TO_CANCEL')) return `Cancellations close ${cancelCutoffHours} hours before class.`;
       if (m.includes('NOT_AUTHENTICATED')) return 'Your session expired — please log in again.';

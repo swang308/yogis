@@ -1,0 +1,518 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Owner dashboard — Yogis" description="Manage the Yogis class timetable." noindex>
+  <section class="section admin">
+    <div class="container">
+      <span class="eyebrow">Owner dashboard</span>
+      <h1>Manage classes</h1>
+
+      <p id="adm-status" class="adm-status">Checking your access…</p>
+
+      <div id="adm" hidden>
+        <!-- ===== Add classes ===== -->
+        <form id="add-form" class="card adm-card" novalidate>
+          <h2>Add a class</h2>
+          <div class="adm-grid">
+            <label>Class
+              <select name="class_id" required></select>
+            </label>
+            <label>Teacher
+              <select name="teacher_id" required></select>
+            </label>
+            <label>Studio
+              <select name="studio_id" required></select>
+            </label>
+            <label>Date
+              <input type="date" name="date" required />
+            </label>
+            <label>Start time
+              <input type="time" name="time" step="300" required />
+            </label>
+            <label>Length (minutes)
+              <input type="number" name="duration_min" min="15" max="240" step="5" value="60" required />
+            </label>
+            <label>Spots
+              <input type="number" name="capacity" min="1" max="100" value="12" required />
+            </label>
+          </div>
+
+          <div class="adm-repeat">
+            <label class="adm-check">
+              <input type="checkbox" name="repeat" />
+              Repeat every week
+            </label>
+            <label class="adm-weeks" hidden>for
+              <input type="number" name="weeks" min="2" max="26" value="10" />
+              weeks
+            </label>
+          </div>
+
+          <p class="adm-preview" id="add-preview" aria-live="polite"></p>
+          <div class="adm-actions">
+            <button type="submit" class="btn btn-primary">Add class</button>
+            <span class="adm-msg" id="add-msg" role="status"></span>
+          </div>
+        </form>
+
+        <!-- ===== Upcoming list ===== -->
+        <div class="adm-list-head">
+          <h2>Upcoming classes</h2>
+          <label class="adm-check">
+            <input type="checkbox" id="show-cancelled" />
+            Show cancelled
+          </label>
+        </div>
+        <p class="adm-hint">Times are studio time (Toronto). Cancelling keeps the class on members’ accounts marked “Cancelled by studio” — nothing is deleted.</p>
+        <div id="adm-list" class="adm-list"></div>
+        <button type="button" class="btn btn-ghost" id="adm-more" hidden>Show later classes</button>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { supabase } from '../lib/supabase.js';
+  import { studioNowIso, studioToday, addDays } from '../lib/time.js';
+
+  const statusEl = document.getElementById('adm-status');
+  const wrap = document.getElementById('adm');
+  const listEl = document.getElementById('adm-list');
+  const moreBtn = document.getElementById('adm-more');
+  const form = document.getElementById('add-form');
+  const preview = document.getElementById('add-preview');
+  const addMsg = document.getElementById('add-msg');
+  const showCancelled = document.getElementById('show-cancelled');
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
+  // Stored times are studio wall-clock written as UTC, so always format in UTC.
+  const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const fmtShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  const toIso = (date, time) => `${date}T${time}:00Z`;
+
+  let lookups = { classes: [], teachers: [], studios: [] };
+  let sessions = [];
+  let spotsLeft = {};
+  let horizonDays = 28;
+  const openRoster = new Set();
+  let editingId = null;
+
+  async function init() {
+    if (!supabase) { statusEl.textContent = 'Supabase isn’t configured.'; return; }
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      statusEl.innerHTML = 'Please <a href="/login?next=/admin">log in</a> with the owner account.';
+      return;
+    }
+    const { data: isAdmin, error } = await supabase.rpc('is_admin');
+    if (error || !isAdmin) {
+      statusEl.textContent = 'This page is for the studio owner only.';
+      if (error) console.error(error);
+      return;
+    }
+
+    const [c, t, s] = await Promise.all([
+      supabase.from('classes').select('id, name, level, duration_min').order('name'),
+      supabase.from('teachers').select('id, name').order('name'),
+      supabase.from('studios').select('id, name').order('name'),
+    ]);
+    if (c.error || t.error || s.error) {
+      statusEl.textContent = 'Could not load classes, teachers or studios.';
+      console.error(c.error || t.error || s.error);
+      return;
+    }
+    lookups = { classes: c.data, teachers: t.data, studios: s.data };
+    fillSelect(form.class_id, lookups.classes, (x) => `${x.name} (${x.level})`);
+    fillSelect(form.teacher_id, lookups.teachers, (x) => x.name);
+    fillSelect(form.studio_id, lookups.studios, (x) => x.name);
+    form.date.value = addDays(studioToday(), 1);
+    form.time.value = '09:30';
+    syncDuration();
+
+    statusEl.hidden = true;
+    wrap.hidden = false;
+    updatePreview();
+    await loadSessions();
+  }
+
+  function fillSelect(sel, rows, label, selected) {
+    sel.innerHTML = rows.map((r) =>
+      `<option value="${r.id}"${String(r.id) === String(selected) ? ' selected' : ''}>${esc(label(r))}</option>`).join('');
+  }
+
+  // ===== Add form =====
+  function syncDuration() {
+    const cls = lookups.classes.find((x) => String(x.id) === form.class_id.value);
+    if (cls?.duration_min) form.duration_min.value = cls.duration_min;
+  }
+
+  function plannedStarts() {
+    const { date, time } = form;
+    if (!date.value || !time.value) return [];
+    const weeks = form.repeat.checked ? Math.min(26, Math.max(2, Number(form.weeks.value) || 2)) : 1;
+    return Array.from({ length: weeks }, (_, i) => toIso(addDays(date.value, i * 7), time.value));
+  }
+
+  function updatePreview() {
+    form.querySelector('.adm-weeks').hidden = !form.repeat.checked;
+    const starts = plannedStarts();
+    if (!starts.length) { preview.textContent = ''; return; }
+    preview.textContent = starts.length === 1
+      ? `Adds 1 class: ${fmtShort(starts[0])}.`
+      : `Adds ${starts.length} classes: every ${new Date(starts[0]).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} at ${fmtTime(starts[0])}, ${fmtShort(starts[0]).split(',').slice(0, 2).join(',')} to ${fmtShort(starts.at(-1)).split(',').slice(0, 2).join(',')}.`;
+  }
+
+  form.class_id.addEventListener('change', syncDuration);
+  form.addEventListener('input', updatePreview);
+  form.addEventListener('change', updatePreview);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    addMsg.textContent = '';
+    addMsg.className = 'adm-msg';
+    const starts = plannedStarts();
+    const duration = Number(form.duration_min.value);
+    const capacity = Number(form.capacity.value);
+
+    if (!starts.length) return showAddError('Pick a date and a start time.');
+    if (starts[0] <= studioNowIso()) return showAddError('That time has already passed.');
+    if (!(duration >= 15 && duration <= 240)) return showAddError('Length must be 15–240 minutes.');
+    if (!(capacity >= 1 && capacity <= 100)) return showAddError('Spots must be 1–100.');
+
+    const rows = starts.map((starts_at) => ({
+      class_id: Number(form.class_id.value),
+      teacher_id: Number(form.teacher_id.value),
+      studio_id: Number(form.studio_id.value),
+      starts_at,
+      duration_min: duration,
+      capacity,
+    }));
+
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    const { error } = await supabase.from('sessions').insert(rows);
+    btn.disabled = false;
+    if (error) { console.error(error); return showAddError('Could not add the class. Please try again.'); }
+
+    addMsg.textContent = rows.length === 1 ? 'Class added.' : `${rows.length} classes added.`;
+    addMsg.classList.add('ok');
+    const lastDay = Math.ceil((new Date(starts.at(-1)) - new Date(studioNowIso())) / 86400000) + 1;
+    if (lastDay > horizonDays) horizonDays = lastDay;
+    await loadSessions();
+  });
+
+  function showAddError(text) {
+    addMsg.textContent = text;
+    addMsg.classList.add('err');
+  }
+
+  // ===== List =====
+  async function loadSessions() {
+    const until = addDays(studioToday(), horizonDays) + 'T00:00:00Z';
+    const [s, later] = await Promise.all([
+      supabase.from('sessions')
+        .select('id, class_id, teacher_id, studio_id, starts_at, duration_min, capacity, cancelled, classes(name), teachers(name), studios(name)')
+        .gte('starts_at', studioNowIso())
+        .lt('starts_at', until)
+        .order('starts_at'),
+      supabase.from('sessions').select('id', { count: 'exact', head: true }).gte('starts_at', until),
+    ]);
+    if (s.error) {
+      listEl.innerHTML = '<p class="adm-hint">Could not load classes.</p>';
+      console.error(s.error);
+      return;
+    }
+    // Booked counts only for the classes shown. (Asking for the whole view
+    // would hit Supabase's 1,000-row limit once there are many classes, and
+    // some counts would be wrong.)
+    const ids = s.data.map((x) => x.id);
+    const parts = [];
+    for (let i = 0; i < ids.length; i += 150) parts.push(ids.slice(i, i + 150));
+    const avail = await Promise.all(parts.map((part) =>
+      supabase.from('session_availability').select('session_id, spots_left').in('session_id', part)));
+    const failed = avail.find((r) => r.error);
+    if (failed) {
+      listEl.innerHTML = '<p class="adm-hint">Could not load classes.</p>';
+      console.error(failed.error);
+      return;
+    }
+    sessions = s.data;
+    spotsLeft = Object.fromEntries(avail.flatMap((r) => r.data || []).map((r) => [r.session_id, r.spots_left]));
+    moreBtn.hidden = !(later.count > 0);
+    render();
+  }
+
+  moreBtn.addEventListener('click', () => { horizonDays += 28; loadSessions(); });
+  showCancelled.addEventListener('change', render);
+
+  function booked(s) { return s.capacity - (spotsLeft[s.id] ?? s.capacity); }
+
+  function render() {
+    const rows = sessions.filter((s) => showCancelled.checked || !s.cancelled);
+    if (!rows.length) {
+      listEl.innerHTML = '<p class="adm-empty card">No upcoming classes yet. Add one above.</p>';
+      return;
+    }
+    let html = '';
+    let day = '';
+    for (const s of rows) {
+      const d = s.starts_at.slice(0, 10);
+      if (d !== day) {
+        if (day) html += '</ul>';
+        day = d;
+        html += `<h3 class="adm-day">${esc(fmtDay(s.starts_at))}</h3><ul class="adm-day-list">`;
+      }
+      html += rowHtml(s);
+    }
+    html += '</ul>';
+    listEl.innerHTML = html;
+    openRoster.forEach((id) => loadRoster(id));
+  }
+
+  function rowHtml(s) {
+    const n = booked(s);
+    const full = n >= s.capacity;
+    const tag = s.cancelled
+      ? '<span class="adm-tag adm-tag-off">Cancelled</span>'
+      : full ? '<span class="adm-tag">Full</span>' : '';
+    const editor = editingId === s.id ? editHtml(s) : '';
+    const roster = openRoster.has(s.id) ? `<div class="adm-roster" data-roster="${s.id}">Loading…</div>` : '';
+    return `<li class="card adm-row${s.cancelled ? ' is-cancelled' : ''}" data-id="${s.id}">
+      <div class="adm-row-main">
+        <span class="adm-time">${esc(fmtTime(s.starts_at))}</span>
+        <span class="adm-what"><strong>${esc(s.classes?.name || 'Class')}</strong> · ${esc(s.teachers?.name || 'TBA')} · ${esc(s.studios?.name || '')} · ${s.duration_min} min ${tag}</span>
+        <span class="adm-count">${n} / ${s.capacity} booked</span>
+        <span class="adm-btns">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="roster" aria-expanded="${openRoster.has(s.id)}">${openRoster.has(s.id) ? 'Hide' : 'Who’s coming'}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="edit">Edit</button>
+          ${s.cancelled
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-act="restore">Restore</button>'
+            : '<button type="button" class="btn btn-ghost btn-sm adm-danger" data-act="cancel">Cancel class</button>'}
+        </span>
+      </div>
+      ${editor}${roster}
+    </li>`;
+  }
+
+  function editHtml(s) {
+    const opts = (rows, sel) => rows.map((r) => `<option value="${r.id}"${r.id === sel ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+    return `<form class="adm-edit" data-edit="${s.id}" novalidate>
+      <div class="adm-grid">
+        <label>Date <input type="date" name="date" value="${s.starts_at.slice(0, 10)}" required /></label>
+        <label>Start time <input type="time" name="time" step="300" value="${s.starts_at.slice(11, 16)}" required /></label>
+        <label>Length (minutes) <input type="number" name="duration_min" min="15" max="240" step="5" value="${s.duration_min}" required /></label>
+        <label>Spots <input type="number" name="capacity" min="${Math.max(1, booked(s))}" max="100" value="${s.capacity}" required /></label>
+        <label>Teacher <select name="teacher_id">${opts(lookups.teachers, s.teacher_id)}</select></label>
+        <label>Studio <select name="studio_id">${opts(lookups.studios, s.studio_id)}</select></label>
+      </div>
+      <div class="adm-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="close-edit">Close</button>
+        <span class="adm-msg" role="status"></span>
+      </div>
+    </form>`;
+  }
+
+  listEl.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const row = btn.closest('[data-id]');
+    const id = Number(row.dataset.id);
+    const s = sessions.find((x) => x.id === id);
+    const act = btn.dataset.act;
+
+    if (act === 'roster') {
+      openRoster.has(id) ? openRoster.delete(id) : openRoster.add(id);
+      render();
+      return;
+    }
+    if (act === 'edit') { editingId = editingId === id ? null : id; render(); return; }
+    if (act === 'close-edit') { editingId = null; render(); return; }
+
+    if (act === 'cancel' || act === 'restore') {
+      const n = booked(s);
+      const ask = act === 'cancel'
+        ? `Cancel ${s.classes?.name || 'this class'} on ${fmtShort(s.starts_at)}?` +
+          (n ? `\n\n${n} ${n === 1 ? 'person is' : 'people are'} booked. They will see “Cancelled by studio” on their account — please also email them (use “Who’s coming”).` : '')
+        : `Put ${s.classes?.name || 'this class'} on ${fmtShort(s.starts_at)} back on the schedule?`;
+      if (!confirm(ask)) return;
+      btn.disabled = true;
+      const { error } = await supabase.from('sessions').update({ cancelled: act === 'cancel' }).eq('id', id);
+      if (error) { console.error(error); alert('Could not update the class. Please try again.'); btn.disabled = false; return; }
+      s.cancelled = act === 'cancel';
+      render();
+    }
+  });
+
+  listEl.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-edit]');
+    if (!f) return;
+    e.preventDefault();
+    const id = Number(f.dataset.edit);
+    const s = sessions.find((x) => x.id === id);
+    const msg = f.querySelector('.adm-msg');
+    msg.className = 'adm-msg';
+    const capacity = Number(f.capacity.value);
+    const duration = Number(f.duration_min.value);
+    const starts_at = toIso(f.date.value, f.time.value);
+
+    let problem = '';
+    if (!f.date.value || !f.time.value) problem = 'Pick a date and time.';
+    else if (starts_at <= studioNowIso()) problem = 'That time has already passed.';
+    else if (capacity < booked(s)) problem = `${booked(s)} people are already booked — spots can’t go below that.`;
+    else if (!(capacity >= 1 && capacity <= 100)) problem = 'Spots must be 1–100.';
+    else if (!(duration >= 15 && duration <= 240)) problem = 'Length must be 15–240 minutes.';
+    if (problem) { msg.textContent = problem; msg.classList.add('err'); return; }
+
+    const changes = {
+      starts_at, duration_min: duration, capacity,
+      teacher_id: Number(f.teacher_id.value), studio_id: Number(f.studio_id.value),
+    };
+    const moved = starts_at !== toIso(s.starts_at.slice(0, 10), s.starts_at.slice(11, 16));
+    if (moved && booked(s) && !confirm(`${booked(s)} people are booked. Move the class to ${fmtShort(starts_at)}? Please let them know by email.`)) return;
+
+    const { error } = await supabase.from('sessions').update(changes).eq('id', id);
+    if (error) {
+      console.error(error);
+      const text = (error.message || '').includes('CAPACITY_BELOW_BOOKED')
+        ? 'More people are booked than that. Spots can’t go below the number already booked.'
+        : 'Could not save. Please try again.';
+      await loadSessions();   // redraw with the real, current counts
+      const box = listEl.querySelector(`[data-edit="${id}"] .adm-msg`);
+      if (box) { box.textContent = text; box.classList.add('err'); }
+      return;
+    }
+    editingId = null;
+    await loadSessions();
+  });
+
+  async function loadRoster(id) {
+    const box = listEl.querySelector(`[data-roster="${id}"]`);
+    if (!box) return;
+    const { data, error } = await supabase.rpc('admin_session_roster', { p_session_id: id });
+    if (error) { console.error(error); box.textContent = 'Could not load the list.'; return; }
+    const people = (data || []).filter((p) => p.status === 'booked');
+    if (!people.length) { box.innerHTML = '<p class="adm-hint">Nobody booked yet.</p>'; return; }
+    const emails = people.map((p) => p.email).filter(Boolean);
+    box.innerHTML = `<ol>${people.map((p) =>
+      `<li>${esc(p.full_name || '(no name)')} — <a href="mailto:${esc(p.email)}">${esc(p.email)}</a></li>`).join('')}</ol>
+      <a class="btn btn-ghost btn-sm" href="mailto:?bcc=${encodeURIComponent(emails.join(','))}">Email everyone</a>`;
+  }
+
+
+  init();
+</script>
+
+<style>
+  .admin h1 { margin-bottom: 1rem; }
+  .admin h2 { font-size: 1.4rem; margin: 0 0 1rem; }
+  .adm-status { color: var(--text-soft); }
+
+  .adm-card { padding: 1.6rem; margin-bottom: 3rem; overflow: visible; }
+
+  .admin :global(.adm-grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0.9rem 1rem;
+  }
+
+  .admin :global(.adm-grid label) {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+
+  .admin :global(.adm-grid input),
+  .admin :global(.adm-grid select) {
+    font: inherit;
+    font-weight: 400;
+    color: var(--text);
+    padding: 0.55rem 0.7rem;
+    border: 1.5px solid rgba(58, 53, 66, 0.2);
+    border-radius: 10px;
+    background: var(--white);
+    min-height: 2.6rem;
+  }
+
+  .admin :global(.adm-grid input:focus-visible),
+  .admin :global(.adm-grid select:focus-visible) { outline: 2px solid var(--purple-dark); outline-offset: 1px; }
+
+  .adm-repeat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin-top: 1.1rem; }
+  .adm-check { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 600; cursor: pointer; }
+  .adm-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--purple-dark); }
+  .adm-weeks { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .adm-weeks[hidden] { display: none; }
+  .adm-weeks input { width: 4.5rem; font: inherit; padding: 0.4rem 0.5rem; border: 1.5px solid rgba(58, 53, 66, 0.2); border-radius: 10px; }
+
+  .adm-preview { margin: 1rem 0 0; color: var(--text-soft); min-height: 1.5em; }
+
+  .admin :global(.adm-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-top: 1rem; }
+  .admin :global(.adm-msg) { font-weight: 600; }
+  .admin :global(.adm-msg.ok) { color: #2F6B4F; }
+  .admin :global(.adm-msg.err) { color: #A23B3B; }
+
+  .adm-list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+  .adm-list-head h2 { margin: 0; }
+  .admin :global(.adm-hint) { color: var(--text-soft); font-size: 0.92rem; margin: 0.4rem 0 1rem; }
+
+  .admin :global(.adm-day) { font-size: 1.05rem; margin: 1.8rem 0 0.7rem; }
+  .admin :global(.adm-day-list) { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+
+  .admin :global(.adm-row) { padding: 0.9rem 1.1rem; overflow: visible; }
+  .admin :global(.adm-row.is-cancelled) { opacity: 0.7; }
+  .admin :global(.adm-row.is-cancelled .adm-what strong) { text-decoration: line-through; }
+
+  .admin :global(.adm-row-main) {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr auto auto;
+    align-items: center;
+    gap: 0.6rem 1rem;
+  }
+
+  .admin :global(.adm-time) { font-weight: 700; }
+  .admin :global(.adm-count) { color: var(--text-soft); font-size: 0.92rem; white-space: nowrap; }
+  .admin :global(.adm-btns) { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+  .admin :global(.adm-danger) { color: #A23B3B; border-color: #D9A3A3; }
+
+  .admin :global(.adm-tag) {
+    display: inline-block;
+    margin-left: 0.3rem;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--blue);
+    color: var(--text);
+  }
+  .admin :global(.adm-tag-off) { background: #F3D9D9; color: #7A2E2E; }
+
+  .admin :global(.adm-edit),
+  .admin :global(.adm-roster) {
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgba(58, 53, 66, 0.1);
+  }
+  .admin :global(.adm-roster ol) { margin: 0 0 0.8rem; padding-left: 1.3rem; }
+  .admin :global(.adm-roster li) { margin: 0.2rem 0; }
+
+  .admin :global(.adm-empty) { padding: 1.4rem; color: var(--text-soft); }
+  #adm-more { margin-top: 1.6rem; }
+
+  @media (max-width: 760px) {
+    .admin :global(.adm-row-main) {
+      grid-template-columns: 1fr auto;
+      grid-template-areas: 'time count' 'what what' 'btns btns';
+    }
+    .admin :global(.adm-time) { grid-area: time; }
+    .admin :global(.adm-count) { grid-area: count; }
+    .admin :global(.adm-what) { grid-area: what; }
+    .admin :global(.adm-btns) { grid-area: btns; justify-content: flex-start; }
+  }
+</style>

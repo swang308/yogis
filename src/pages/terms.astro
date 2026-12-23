@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { contactEmail } from '../data/site.js';
+import { contactEmail, cancelCutoffHours } from '../data/site.js';
 ---
 
 <Base title="Terms — Yogis" description="The terms for using the Yogis website and booking classes.">
@@ -8,7 +8,7 @@ import { contactEmail } from '../data/site.js';
     <div class="container legal">
       <span class="eyebrow">Terms</span>
       <h1>Terms of service</h1>
-      <p class="legal-meta">Last updated December 2, 2026</p>
+      <p class="legal-meta">Last updated December 22, 2026</p>
 
       <p class="legal-note card">
         Yogis is a demonstration website. The classes, teachers, studios, prices, and courses shown are
@@ -24,7 +24,9 @@ import { contactEmail } from '../data/site.js';
 
       <h2>Bookings</h2>
       <p>
-        Booking a class holds a spot while spots are available. You can cancel from your account page.
+        Booking a class holds a spot while spots are available. You can't book two classes that overlap.
+        You can cancel from your account page up to {cancelCutoffHours} hours before the class starts.
+        If the studio cancels a class, your account page shows it as “Cancelled by studio”.
         Because this is a demonstration, bookings do not reserve real places in a real class.
       </p>
 

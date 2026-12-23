@@ -22,10 +22,10 @@ const enabled = import.meta.env.PUBLIC_GOOGLE_AUTH !== 'false';
 
 <script>
   import { supabase } from '../lib/supabase.js';
+  import { safeNext } from '../lib/safe-next.js';
 
-  // Same open-redirect guard as login/signup: only same-site paths.
-  const rawNext = new URLSearchParams(window.location.search).get('next') || '';
-  const next = /^\/[^/\\]/.test(rawNext) ? rawNext : '';
+  // Same guard as login/signup: only pages on this site (src/lib/safe-next.js).
+  const next = safeNext(new URLSearchParams(window.location.search).get('next'), '');
 
   const btn = document.getElementById('google-btn');
   btn?.addEventListener('click', async () => {

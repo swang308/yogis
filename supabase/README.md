@@ -15,7 +15,9 @@ New query → paste → Run).
 | 5 | `security-fixes.sql` | Members change bookings only through step 3–4 functions | Yes |
 | 6 | `avatars.sql` | Profile picture columns + `avatars` storage bucket | Yes |
 | 7 | `admin.sql` | Owner role (`admins` table, `is_admin()`), then add yourself (see bottom of file) | Yes |
-| 8 | `add-term-dec-apr.sql` | Adds a term of weekly classes; only future, only missing ones | Yes |
+| 8 | `admin-classes.sql` | Owner can cancel a class (keeps bookings); run BEFORE deploying the /admin page | Yes |
+| 9 | `owner-guards.sql` | Spots can't go below bookings; classes with bookings (and class types in use) can't be deleted | Yes |
+| 10 | `add-term-dec-apr.sql` | Adds a term of weekly classes; only future, only missing ones | Yes |
 
 Existing project: run any file from the list you haven't run yet, in order.
 
@@ -29,7 +31,9 @@ the secret (service role) key in the site.
 ## Safety rules
 
 - Never `delete from sessions`: deleting a class also deletes everyone's
-  bookings for it.
+  bookings for it. (After owner-guards.sql the API refuses this; the SQL
+  Editor still can, because it runs as the database owner.)
+- If you re-run `admin.sql`, run `owner-guards.sql` again after it.
 - Save every change you make in the SQL Editor as a file here, and add it to
   the table above, so the repo matches the database.
 - The free tier has no automatic backups: export (Database → Backups, or

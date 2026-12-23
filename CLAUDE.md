@@ -40,8 +40,12 @@ Deploy: push to `master`; Cloudflare Pages rebuilds automatically.
 
 ## Known next steps
 
-Owner page (/admin), waitlist, class packs, Stripe (test mode first), real photos, a real contact email in site.js.
+Waitlist, class packs, Stripe (test mode first), real photos, a real contact email in site.js.
 
 ## Booking rules
 - `supabase/booking-rules.sql` (run after booking.sql): studio-time start check, overlap block (CLASS_OVERLAP), 2-hour cancel cutoff (TOO_LATE_TO_CANCEL).
 - `supabase/admin.sql`: `admins` table + `is_admin()`; admins can insert/update/delete studios/teachers/classes/sessions, read all bookings/members, call `admin_session_roster(session_id)`. Never add an is_admin column to members (members can update their own row).
+- `supabase/admin-classes.sql`: `sessions.cancelled`. Owner cancels (never deletes) classes on `/admin`; public pages filter `cancelled = false`; account shows "Cancelled by studio".
+- After login/signup, `?next=` goes through `safeNext()` in `src/lib/safe-next.js` (URL parsing, same origin only). Never check redirects with a regex.
+- `supabase/owner-guards.sql`: capacity can't drop below booked (CAPACITY_BELOW_BOOKED); classes with bookings and class types in use can't be deleted. admin.sql no longer creates delete policies for sessions/classes.
+- Privacy/terms text must match the real rules (cancel cutoff, who sees member data). Update them when rules change.

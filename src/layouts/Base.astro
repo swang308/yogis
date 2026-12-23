@@ -70,6 +70,7 @@ const nav = [
             </button>
             <div class="user-dropdown" id="user-dropdown" hidden>
               <a href="/account">Your account</a>
+              <a href="/admin" id="admin-link" hidden>Owner dashboard</a>
               <button type="button" id="logout-btn">Log out</button>
             </div>
           </div>
@@ -175,7 +176,7 @@ const nav = [
           const { supabase } = await import('../lib/supabase.js');
           if (supabase) await supabase.auth.signOut();
         } catch (err) { console.error(err); }
-        try { localStorage.removeItem(AV_KEY); } catch (err) { /* ignore */ }
+        try { localStorage.removeItem(AV_KEY); localStorage.removeItem('yogis-admin'); } catch (err) { /* ignore */ }
         window.location.href = '/';
       });
 
@@ -205,6 +206,27 @@ const nav = [
         try { cached = JSON.parse(localStorage.getItem(AV_KEY)); } catch (err) { /* ignore */ }
         const stale = !cached || cached.uid !== user.id || Date.now() - (cached.t || 0) > 12 * 3600 * 1000;
         if (stale) refreshAvatar(user);
+        showAdminLink();
+      }
+
+      // Show "Owner dashboard" in the menu for admins. Cached per user so it
+      // doesn't flicker; the database still checks every admin action.
+      async function showAdminLink() {
+        const link = document.getElementById('admin-link');
+        if (!link) return;
+        const KEY = 'yogis-admin';
+        try {
+          const c = JSON.parse(localStorage.getItem(KEY) || 'null');
+          if (c && c.uid === user.id) link.hidden = !c.admin;
+        } catch (err) { /* ignore */ }
+        try {
+          const { supabase } = await import('../lib/supabase.js');
+          if (!supabase) return;
+          const { data, error } = await supabase.rpc('is_admin');
+          if (error) return;
+          link.hidden = !data;
+          localStorage.setItem(KEY, JSON.stringify({ uid: user.id, admin: !!data }));
+        } catch (err) { /* ignore */ }
       }
     </script>
 

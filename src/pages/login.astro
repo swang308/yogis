@@ -30,12 +30,14 @@ import GoogleButton from '../components/GoogleButton.astro';
 
   <script>
     import { supabase } from '../lib/supabase.js';
+    import { safeNext } from '../lib/safe-next.js';
 
-    // Where to go after auth. Only same-site relative paths are honoured, so
-    // ?next=https://evil.example can't turn this into an open redirect.
-    const rawNext = new URLSearchParams(window.location.search).get('next') || '';
-    const next = /^\/[^/\\]/.test(rawNext) ? rawNext : '/account';
-    const withNext = (path) => (rawNext === next ? `${path}?next=${encodeURIComponent(next)}` : path);
+    // Where to go after auth: a page on this site from ?next=..., else /account.
+    // safeNext() refuses other websites (see src/lib/safe-next.js).
+    const rawNext = new URLSearchParams(window.location.search).get('next');
+    const asked = safeNext(rawNext, '');
+    const next = asked || '/account';
+    const withNext = (path) => (asked ? `${path}?next=${encodeURIComponent(asked)}` : path);
 
     const msg = document.getElementById('auth-msg');
     function setMsg(text, kind) {

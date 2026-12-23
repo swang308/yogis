@@ -55,6 +55,7 @@ src/
   layouts/Base.astro       # shared head, nav + footer
   lib/supabase.js          # database client
   lib/time.js              # studio time helpers (class times are Toronto wall-clock)
+  lib/safe-next.js         # after login, only go to pages on this site
   pages/                   # one file = one route
     index.astro            # landing
     schedule.astro         # live schedule (fetches from Supabase)
@@ -69,6 +70,7 @@ src/
     privacy.astro          # privacy policy
     terms.astro            # terms of service
     404.astro              # page not found
+    admin.astro            # owner dashboard: add, edit, cancel classes, see who booked
   components/
     GoogleButton.astro     # "Continue with Google" (Supabase OAuth)
     LogoMark.astro         # the logo
@@ -81,6 +83,8 @@ supabase/                  # run in this order — see supabase/README.md
   security-fixes.sql       # bookings change only through the functions above
   avatars.sql              # profile picture columns + storage bucket and policies
   admin.sql                # owner (admin) role
+  admin-classes.sql        # "cancelled" flag for classes (owner page)
+  owner-guards.sql         # owner can't lower spots below bookings or delete booked classes
   add-term-dec-apr.sql     # adds a new term of classes (additive, safe to re-run)
 ```
 
